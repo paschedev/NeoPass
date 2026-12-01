@@ -27,7 +27,17 @@ import {
   calculateCheckoutTotals,
   updateCart,
 } from '@/utils/checkout';
-import type { PublicEvent } from '@/utils/event-metadata';
+import type {
+  PublicEvent,
+  TicketAvailability,
+} from '@/utils/event-metadata';
+
+// Al lado del precio nunca va cuántas quedan: solo si son las últimas o si
+// se agotaron.
+const AVAILABILITY_NOTE: Partial<Record<TicketAvailability, string>> = {
+  LAST_ONES: 'Últimas entradas',
+  SOLD_OUT: 'Agotada',
+};
 
 const getYouTubeEmbedUrl = (url: string) => {
   if (!url) return null;
@@ -130,9 +140,9 @@ function EventContent({ initialEvent }: Props) {
   const handleQuantityChange = (
     ticketTypeId: string,
     delta: number,
-    maxStock: number,
+    maxPerOrder: number,
   ) => {
-    setCart((prev) => updateCart(prev, ticketTypeId, delta, maxStock));
+    setCart((prev) => updateCart(prev, ticketTypeId, delta, maxPerOrder));
   };
 
   const initiateCheckout = async (email?: string) => {
@@ -371,7 +381,11 @@ function EventContent({ initialEvent }: Props) {
                       </h3>
                       <ul className="mt-1 divide-y divide-white/[0.06]">
                         {batch.ticketTypes?.map((ticket: any) => {
-                          const available: number = ticket.available;
+                          const maxPerOrder: number = ticket.maxPerOrder;
+                          const note =
+                            AVAILABILITY_NOTE[
+                              ticket.availability as TicketAvailability
+                            ];
                           const qty = cart[ticket.id] || 0;
                           return (
                             <li
@@ -385,9 +399,15 @@ function EventContent({ initialEvent }: Props) {
                                 <p className="text-sm text-neutral-500">
                                   <span className="font-semibold text-emerald-400 tabular-nums">
                                     {formatCurrency(ticket.price)}
-                                  </span>{' '}
-                                  · {available}{' '}
-                                  {available === 1 ? 'disponible' : 'disponibles'}
+                                  </span>
+                                  {note && (
+                                    <>
+                                      {' · '}
+                                      <span className="font-medium text-amber-400">
+                                        {note}
+                                      </span>
+                                    </>
+                                  )}
                                 </p>
                               </div>
                               <div className="shrink-0 flex items-center gap-0.5 bg-white/5 border border-white/10 rounded-lg p-[3px]">
@@ -395,7 +415,7 @@ function EventContent({ initialEvent }: Props) {
                                   type="button"
                                   aria-label={`Quitar una ${ticket.name}`}
                                   onClick={() =>
-                                    handleQuantityChange(ticket.id, -1, available)
+                                    handleQuantityChange(ticket.id, -1, maxPerOrder)
                                   }
                                   className="w-8 h-8 flex items-center justify-center text-white hover:bg-white/10 rounded-md transition-colors disabled:opacity-35 disabled:hover:bg-transparent"
                                   disabled={qty <= 0}
@@ -412,11 +432,11 @@ function EventContent({ initialEvent }: Props) {
                                   type="button"
                                   aria-label={`Sumar una ${ticket.name}`}
                                   onClick={() =>
-                                    handleQuantityChange(ticket.id, 1, available)
+                                    handleQuantityChange(ticket.id, 1, maxPerOrder)
                                   }
                                   className="w-8 h-8 flex items-center justify-center text-white hover:bg-white/10 rounded-md transition-colors disabled:opacity-35 disabled:hover:bg-transparent"
                                   disabled={
-                                    qty >= available ||
+                                    qty >= maxPerOrder ||
                                     totals.tickets >= MAX_TICKETS_PER_ORDER
                                   }
                                 >

@@ -85,23 +85,49 @@ describe('Eventos públicos', () => {
   });
 
   describe('detalle', () => {
-    it('muestra las entradas disponibles sin el stock crudo', async () => {
+    const ticketTypeOf = async (
+      stock: number,
+      sold: number,
+      reserved: number,
+    ) => {
       const { event, ticketType } = await eventWith();
       await t.prisma.ticketType.update({
         where: { id: ticketType.id },
-        data: { stock: 100, sold: 10, reserved: 5 },
+        data: { stock, sold, reserved },
       });
-
       const res = await get(`/events/${event.id}`).expect(200);
-
       const body = res.body as {
         ticketBatches: { ticketTypes: Record<string, unknown>[] }[];
       };
-      const [type] = body.ticketBatches[0].ticketTypes;
-      expect(type.available).toBe(85);
+      return body.ticketBatches[0].ticketTypes[0];
+    };
+
+    it('no dice cuántas entradas quedan ni el stock crudo', async () => {
+      const type = await ticketTypeOf(100, 10, 5);
+
+      expect(type).toMatchObject({
+        availability: 'AVAILABLE',
+        maxPerOrder: 10,
+      });
+      expect(type).not.toHaveProperty('available');
       expect(type).not.toHaveProperty('stock');
       expect(type).not.toHaveProperty('sold');
       expect(type).not.toHaveProperty('reserved');
+    });
+
+    it('con el 10 % libre o menos avisa que son las últimas', async () => {
+      const type = await ticketTypeOf(200, 175, 5);
+
+      expect(type).toMatchObject({
+        availability: 'LAST_ONES',
+        maxPerOrder: 10,
+      });
+    });
+
+    it('un tipo sin entradas libres está agotado', async () => {
+      const type = await ticketTypeOf(50, 48, 2);
+
+      expect(type).toMatchObject({ availability: 'SOLD_OUT', maxPerOrder: 0 });
     });
 
     it('un borrador da 404', async () => {

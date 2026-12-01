@@ -25,22 +25,46 @@ const event: PublicEvent = {
       name: 'Preventa',
       publishAt: null,
       saleStatus: 'SOLD_OUT',
-      ticketTypes: [{ name: 'General', price: '30000', available: 0 }],
+      ticketTypes: [
+        {
+          name: 'General',
+          price: '30000',
+          availability: 'SOLD_OUT',
+          maxPerOrder: 0,
+        },
+      ],
     },
     {
       name: 'Tanda 1',
       publishAt: null,
       saleStatus: 'ON_SALE',
       ticketTypes: [
-        { name: 'General', price: '35000', available: 120 },
-        { name: 'VIP', price: '50000.50', available: 0 },
+        {
+          name: 'General',
+          price: '35000',
+          availability: 'LAST_ONES',
+          maxPerOrder: 10,
+        },
+        {
+          name: 'VIP',
+          price: '50000.50',
+          availability: 'SOLD_OUT',
+          maxPerOrder: 0,
+        },
       ],
     },
     {
       name: 'Tanda 2',
       publishAt: '2026-11-10T15:00:00.000Z',
       saleStatus: 'UPCOMING',
-      ticketTypes: [{ name: 'General', price: '40000', available: 200 }],
+      ticketTypes: [
+        {
+          name: 'General',
+          price: '40000',
+          availability: 'AVAILABLE',
+          maxPerOrder: 10,
+        },
+      ],
     },
   ],
 };
@@ -94,6 +118,7 @@ describe('Ficha del evento para Google', () => {
 
     expect(offers?.map((offer) => offer.availability)).toEqual([
       'https://schema.org/SoldOut',
+      // Las últimas entradas siguen en venta.
       'https://schema.org/InStock',
       // En venta pero sin lugar: agotada.
       'https://schema.org/SoldOut',
