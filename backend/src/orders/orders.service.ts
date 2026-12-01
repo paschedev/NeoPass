@@ -12,7 +12,7 @@ import { InjectQueue } from '@nestjs/bullmq';
 import { Cron, CronExpression } from '@nestjs/schedule';
 import { JobsOptions, Queue } from 'bullmq';
 import { ScheduledTurns } from '../redis/scheduled-turns';
-import { MAX_TICKETS_PER_ORDER } from './dto/create-order.dto';
+import { MAX_TICKETS_PER_ORDER } from './order-limits';
 import { buildCheckoutOrder } from './checkout-order';
 import { adjustmentCapOf, feeAdjustmentFor } from './fee-adjustment';
 import { Prisma } from '@prisma/client';
