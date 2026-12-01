@@ -11,8 +11,7 @@ import {
   IsOptional,
 } from 'class-validator';
 import { Type } from 'class-transformer';
-
-export const MAX_TICKETS_PER_ORDER = 10;
+import { MAX_TICKETS_PER_ORDER } from '../order-limits';
 
 class OrderItemDto {
   @IsUUID('all', { message: 'La entrada seleccionada no es válida' })

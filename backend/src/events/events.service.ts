@@ -26,6 +26,7 @@ import {
 } from '../notifications/event-change-notices';
 import { buildRevenueChart, CHART_DAYS } from './revenue-chart';
 import { getBatchSaleStatus } from './batch-sale-status';
+import { publicAvailability } from './ticket-availability';
 import { getEventPhase } from './event-phase';
 import { buildEventSales } from './event-sales';
 import {
@@ -384,8 +385,9 @@ export class EventsService {
       await this.promoterClicks.register(event.id, rppId, visitorIp);
     }
 
-    // Buyers see upcoming, on sale and sold out batches, and how many tickets
-    // are left instead of the raw stock counters.
+    // Buyers see upcoming, on sale and sold out batches. Instead of the stock
+    // counters, each ticket type says whether it is running out and how many
+    // tickets fit in one order: never how many are left.
     const now = new Date();
     const ticketBatches = event.ticketBatches
       .map(({ isVisible, ticketTypes, ...batch }) => ({
@@ -398,7 +400,7 @@ export class EventsService {
         ticketTypes: ticketTypes.map(
           ({ stock, sold, reserved, ...ticketType }) => ({
             ...ticketType,
-            available: Math.max(0, stock - sold - reserved),
+            ...publicAvailability({ stock, sold, reserved }),
           }),
         ),
       }))

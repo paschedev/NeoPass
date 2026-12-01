@@ -37,16 +37,18 @@ export function calculateCheckoutTotals(
   };
 }
 
-// Cambia la cantidad de un tipo sin bajar de 0, sin pasar de lo disponible
-// y sin superar el máximo por orden. Si no se puede, devuelve el mismo carrito.
+// Cambia la cantidad de un tipo sin bajar de 0, sin pasar de las que entran
+// de ese tipo (maxPerOrder de la API: lo que queda, con el tope por orden) y
+// sin superar el máximo por orden entre todos los tipos. Si no se puede,
+// devuelve el mismo carrito.
 export function updateCart(
   cart: Cart,
   ticketTypeId: string,
   delta: number,
-  available: number,
+  maxPerOrder: number,
 ): Cart {
   const next = (cart[ticketTypeId] ?? 0) + delta;
-  if (next < 0 || next > available) return cart;
+  if (next < 0 || next > maxPerOrder) return cart;
   if (countTickets(cart) + delta > MAX_TICKETS_PER_ORDER) return cart;
 
   const updated = { ...cart };

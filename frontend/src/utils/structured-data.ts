@@ -63,9 +63,11 @@ export function faqJsonLd(sections: FaqSection[]) {
 type Batch = NonNullable<PublicEvent['ticketBatches']>[number];
 type TicketType = Batch['ticketTypes'][number];
 
+// Las últimas entradas siguen en venta: para eventos, Google solo acepta
+// InStock, SoldOut y PreOrder.
 function availability(batch: Batch, type: TicketType) {
   if (batch.saleStatus === 'UPCOMING') return `${SCHEMA}/PreOrder`;
-  if (batch.saleStatus === 'ON_SALE' && type.available > 0) {
+  if (batch.saleStatus === 'ON_SALE' && type.availability !== 'SOLD_OUT') {
     return `${SCHEMA}/InStock`;
   }
   return `${SCHEMA}/SoldOut`;

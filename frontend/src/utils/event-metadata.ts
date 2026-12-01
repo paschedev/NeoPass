@@ -4,6 +4,10 @@ import { SHARE_IMAGE_SIZE, shareImageUrl } from './cloudinary';
 import { EVENT_TIME_ZONE, formatWeekdayDateTime } from './format';
 import { eventPath, serverApiUrl } from './site';
 
+// La API nunca dice cuántas entradas quedan: solo si hay, si son las últimas
+// (el 10 % del stock o menos) o si se agotaron.
+export type TicketAvailability = 'AVAILABLE' | 'LAST_ONES' | 'SOLD_OUT';
+
 // Lo que usan la vista previa y la ficha para Google de GET /events/:id.
 export type PublicEvent = {
   title: string;
@@ -25,7 +29,9 @@ export type PublicEvent = {
     ticketTypes: {
       name: string;
       price: string | number;
-      available: number;
+      availability: TicketAvailability;
+      // Cuántas entran en una compra: lo que queda, con el tope por orden.
+      maxPerOrder: number;
     }[];
   }[];
 };

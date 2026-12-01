@@ -134,7 +134,13 @@ describe('Página del evento', () => {
           publishAt: null,
           closeAt: null,
           ticketTypes: [
-            { id: 't1', name: 'General', price: '10000.00', available: 10 },
+            {
+              id: 't1',
+              name: 'General',
+              price: '10000.00',
+              availability: 'AVAILABLE',
+              maxPerOrder: 10,
+            },
           ],
         },
       ],
@@ -230,8 +236,27 @@ describe('Página del evento', () => {
           saleStatus: 'ON_SALE',
           publishAt: null,
           ticketTypes: [
-            { id: 't1', name: 'General', price: '30000.00', available: 184 },
-            { id: 't2', name: 'VIP', price: '40000.00', available: 1 },
+            {
+              id: 't1',
+              name: 'General',
+              price: '30000.00',
+              availability: 'AVAILABLE',
+              maxPerOrder: 10,
+            },
+            {
+              id: 't2',
+              name: 'VIP',
+              price: '40000.00',
+              availability: 'LAST_ONES',
+              maxPerOrder: 1,
+            },
+            {
+              id: 't3',
+              name: 'Mesa',
+              price: '80000.00',
+              availability: 'SOLD_OUT',
+              maxPerOrder: 0,
+            },
           ],
         },
         {
@@ -274,15 +299,27 @@ describe('Página del evento', () => {
       ).toHaveTextContent(/^Tanda 3Próximamente · desde 5\/12 20:00 hs$/);
     });
 
-    it('cada entrada muestra su precio y cuántas quedan', async () => {
+    it('cada entrada muestra su precio y si son las últimas, nunca cuántas quedan', async () => {
       renderWithBatches();
 
       expect(
         (await screen.findByText('General')).nextElementSibling,
-      ).toHaveTextContent('$30.000 · 184 disponibles');
+      ).toHaveTextContent(/^\$30\.000$/);
       expect(screen.getByText('VIP').nextElementSibling).toHaveTextContent(
-        '$40.000 · 1 disponible',
+        /^\$40\.000 · Últimas entradas$/,
       );
+      expect(screen.queryByText(/disponible/)).not.toBeInTheDocument();
+    });
+
+    it('un tipo sin entradas libres dice agotada y no deja sumar', async () => {
+      renderWithBatches();
+
+      expect(
+        (await screen.findByText('Mesa')).nextElementSibling,
+      ).toHaveTextContent(/^\$80\.000 · Agotada$/);
+      expect(
+        screen.getByRole('button', { name: 'Sumar una Mesa' }),
+      ).toBeDisabled();
     });
 
     it('los botones de cantidad dicen qué entrada suman o quitan', async () => {
@@ -468,7 +505,7 @@ describe('Evento que llega armado desde el servidor', () => {
   });
 
   it('actualiza la disponibilidad con lo que responde la API', async () => {
-    const withTickets = (available: number) => ({
+    const withTickets = (availability: string) => ({
       ...event,
       ticketBatches: [
         {
@@ -478,21 +515,29 @@ describe('Evento que llega armado desde el servidor', () => {
           publishAt: null,
           closeAt: null,
           ticketTypes: [
-            { id: 't1', name: 'General', price: '10000.00', available },
+            {
+              id: 't1',
+              name: 'General',
+              price: '10000.00',
+              availability,
+              maxPerOrder: 10,
+            },
           ],
         },
       ],
     });
     vi.mocked(apiFetch).mockImplementation(async (path) =>
       path === '/events/e1'
-        ? Response.json(withTickets(3))
+        ? Response.json(withTickets('LAST_ONES'))
         : Response.json([]),
     );
 
-    render(<EventDetail initialEvent={withTickets(10) as never} />);
+    render(<EventDetail initialEvent={withTickets('AVAILABLE') as never} />);
 
-    expect(screen.getByText(/10 disponibles/)).toBeVisible();
-    expect(await screen.findByText(/3 disponibles/)).toBeVisible();
+    expect(screen.getByText('General').nextElementSibling).toHaveTextContent(
+      /^\$10\.000$/,
+    );
+    expect(await screen.findByText('Últimas entradas')).toBeVisible();
   });
 
   it('si el segundo pedido falla, se sigue viendo el evento sin carteles de error', async () => {
