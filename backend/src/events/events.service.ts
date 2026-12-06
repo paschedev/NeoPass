@@ -541,14 +541,28 @@ export class EventsService {
     if (batches) {
       await this.assertBatchChangesAllowed(event.ticketBatches, batches);
     }
+    // A free ticket's entry deadline keeps its distance to the start: when the
+    // event moves, so does the deadline. Null when neither date changes.
+    const datesChange =
+      startDate.getTime() !== event.startDate.getTime() ||
+      endDate.getTime() !== event.endDate.getTime();
+    const deadlineShiftMs = datesChange
+      ? startDate.getTime() - event.startDate.getTime()
+      : null;
     const updated = batches
       ? await this.eventsRepository.updateWithBatches(
           id,
           eventData,
           planBatchChanges(event.ticketBatches, batches),
           activity,
+          deadlineShiftMs,
         )
-      : await this.eventsRepository.update(id, eventData, activity);
+      : await this.eventsRepository.update(
+          id,
+          eventData,
+          activity,
+          deadlineShiftMs,
+        );
 
     // Publicar, editar uno publicado o pasarlo a borrador cambia su página.
     await this.searchIndexing.eventChanged(id, [event.status, updated.status]);

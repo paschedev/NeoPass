@@ -170,12 +170,35 @@ export class EventsRepository {
     id: string,
     data: Prisma.EventUpdateInput,
     activity: ActivityEntry[],
+    deadlineShiftMs: number | null,
   ) {
     return this.prisma.$transaction(async (tx) => {
       const event = await tx.event.update({ where: { id }, data });
+      await this.shiftFreeTicketDeadlines(tx, id, deadlineShiftMs);
       await tx.eventActivity.createMany({ data: activity });
       return event;
     });
+  }
+
+  // Moves the entry deadline of the event's free tickets by the shift, never
+  // past the event's end. It runs after the event update, so it reads the
+  // new end.
+  private async shiftFreeTicketDeadlines(
+    tx: Prisma.TransactionClient,
+    eventId: string,
+    shiftMs: number | null,
+  ) {
+    if (shiftMs === null) return;
+    await tx.$executeRaw`
+      UPDATE "FreeTicketGrant" AS g
+      SET "validUntil" = LEAST(
+        g."validUntil" + ${shiftMs}::float8 * interval '1 millisecond',
+        e."endDate"
+      )
+      FROM "Event" AS e
+      WHERE e."id" = g."eventId"
+        AND g."eventId" = ${eventId}
+        AND g."validUntil" IS NOT NULL`;
   }
 
   async findByOrganizer(organizerId: string) {
@@ -234,9 +257,11 @@ export class EventsRepository {
     data: Prisma.EventUpdateInput,
     changes: BatchChanges,
     activity: ActivityEntry[],
+    deadlineShiftMs: number | null,
   ) {
     return this.prisma.$transaction(async (tx) => {
       const event = await tx.event.update({ where: { id }, data });
+      await this.shiftFreeTicketDeadlines(tx, id, deadlineShiftMs);
       await this.applyBatchChanges(tx, id, changes);
       await tx.eventActivity.createMany({ data: activity });
       return event;
