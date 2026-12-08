@@ -3,15 +3,20 @@
 import { useState } from 'react';
 import Link from 'next/link';
 import { useAdminList } from '@/hooks/useAdminList';
-import { adminPanelUrl, canResendTicket } from '@/utils/admin-panel';
+import {
+  adminPanelUrl,
+  canReactivateTicket,
+  canResendTicket,
+} from '@/utils/admin-panel';
 import { eventStatusBadge } from '@/utils/event-status';
 import {
   formatCurrency,
   formatDayMonthTime,
   formatEventRange,
 } from '@/utils/format';
+import AdminActionModal, { type AdminAction } from './AdminActionModal';
 import AdminListView, { ADMIN_ACTION } from './AdminListView';
-import ResendTicketModal from './ResendTicketModal';
+import { cancelAction, reactivateAction, resendAction } from './ticket-actions';
 import type { AdminTicket } from './types';
 
 const TICKET_STATUS_BADGES: Record<
@@ -56,13 +61,15 @@ function Detail({ label, children }: { label: string; children: string }) {
 function AdminTicketCard({
   ticket,
   now,
-  onResend,
+  onAction,
 }: {
   ticket: AdminTicket;
   now: Date;
-  onResend: () => void;
+  onAction: (kind: TicketActionKind) => void;
 }) {
-  const { event, ticketType, owner, buyer, origin } = ticket;
+  const { event, ticketType, owner, buyer, origin, cancelledByNeoPass } =
+    ticket;
+  const usable = owner !== null && canResendTicket(ticket, now);
   const badge = TICKET_STATUS_BADGES[ticket.status];
   const eventBadge = eventStatusBadge(event);
 
@@ -109,18 +116,59 @@ function AdminTicketCard({
         {owner && <Detail label="Es de">{personText(owner)}</Detail>}
         {buyer && <Detail label="La compró">{personText(buyer)}</Detail>}
         {origin && <Detail label="Origen">{originText(origin)}</Detail>}
+        {cancelledByNeoPass && (
+          <Detail label="Anulada">
+            {`Por NeoPass el ${formatDayMonthTime(cancelledByNeoPass.at)} · ${cancelledByNeoPass.reason}`}
+          </Detail>
+        )}
       </dl>
 
       <div className="flex flex-wrap gap-2">
-        {owner && canResendTicket(ticket, now) && (
+        {usable && (
+          <>
+            <button
+              type="button"
+              aria-label={`Reenviar la entrada ${ticket.code}`}
+              onClick={() => onAction('resend')}
+              className={`${ADMIN_ACTION} bg-indigo-500/10 hover:bg-indigo-500/20 text-indigo-300`}
+            >
+              Reenviar
+            </button>
+            <button
+              type="button"
+              aria-label={`Cambiar el QR de la entrada ${ticket.code}`}
+              onClick={() => onAction('newQr')}
+              className={`${ADMIN_ACTION} bg-indigo-500/10 hover:bg-indigo-500/20 text-indigo-300`}
+            >
+              Cambiar el QR
+            </button>
+            <button
+              type="button"
+              aria-label={`Anular la entrada ${ticket.code}`}
+              onClick={() => onAction('cancel')}
+              className={`${ADMIN_ACTION} bg-red-500/10 hover:bg-red-500/20 text-red-400`}
+            >
+              Anular
+            </button>
+          </>
+        )}
+        {canReactivateTicket(ticket, now) && (
           <button
             type="button"
-            aria-label={`Reenviar la entrada ${ticket.code}`}
-            onClick={onResend}
-            className={`${ADMIN_ACTION} bg-indigo-500/10 hover:bg-indigo-500/20 text-indigo-300`}
+            aria-label={`Reactivar la entrada ${ticket.code}`}
+            onClick={() => onAction('reactivate')}
+            className={`${ADMIN_ACTION} bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-300`}
           >
-            Reenviar
+            Reactivar
           </button>
+        )}
+        {owner && ticket.ownerHasAccount && (
+          <Link
+            href={adminPanelUrl('usuarios', owner.email)}
+            className={`${ADMIN_ACTION} bg-white/5 hover:bg-white/10 text-white`}
+          >
+            Ver al dueño
+          </Link>
         )}
         <Link
           href={adminPanelUrl('eventos', event.title)}
@@ -133,6 +181,20 @@ function AdminTicketCard({
   );
 }
 
+type TicketActionKind = 'resend' | 'newQr' | 'cancel' | 'reactivate';
+
+function ticketAction(
+  ticket: AdminTicket,
+  kind: TicketActionKind,
+  update: (changes: Partial<AdminTicket>) => void,
+): AdminAction | null {
+  if (kind === 'cancel') return cancelAction(ticket, update);
+  if (kind === 'reactivate') return reactivateAction(ticket, update);
+  return ticket.owner
+    ? resendAction(ticket, ticket.owner.email, kind === 'newQr')
+    : null;
+}
+
 // Soporte de entradas: buscar una por el código que trae o por un correo, ver
 // de quién es y de dónde salió, y reenviársela a quien la tiene.
 export default function AdminTickets({
@@ -143,8 +205,14 @@ export default function AdminTickets({
   onSearch: (q: string) => void;
 }) {
   const list = useAdminList<AdminTicket>('/admin/tickets', search);
-  const [resending, setResending] = useState<AdminTicket | null>(null);
+  const [action, setAction] = useState<AdminAction | null>(null);
   const now = new Date();
+  const openAction = (ticket: AdminTicket, kind: TicketActionKind) =>
+    setAction(
+      ticketAction(ticket, kind, (changes) =>
+        list.updateItem(ticket.id, changes),
+      ),
+    );
 
   return (
     <section aria-labelledby="admin-tickets-title" className="space-y-6">
@@ -153,8 +221,8 @@ export default function AdminTickets({
           Tickets
         </h2>
         <p className="text-sm text-neutral-400">
-          Buscá una entrada por su código o por el correo de quien la tiene o
-          la compró.
+          Buscá una entrada por su código o por el correo de quien la tiene o la
+          compró.
         </p>
       </div>
 
@@ -175,15 +243,14 @@ export default function AdminTickets({
           <AdminTicketCard
             ticket={ticket}
             now={now}
-            onResend={() => setResending(ticket)}
+            onAction={(kind) => openAction(ticket, kind)}
           />
         )}
       />
 
-      <ResendTicketModal
-        ticket={resending}
-        onClose={() => setResending(null)}
-      />
+      {action && (
+        <AdminActionModal action={action} onClose={() => setAction(null)} />
+      )}
     </section>
   );
 }

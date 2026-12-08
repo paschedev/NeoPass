@@ -12,8 +12,9 @@ import toast from '@/utils/toast';
 const INPUT_CLASS =
   'w-full bg-black/40 border border-white/10 rounded-xl px-4 py-3 text-white placeholder-neutral-500 focus:outline-none focus:border-red-500/50';
 
-// Eliminar un evento (su organizador) o darlo de baja (un ADMIN de NeoPass):
-// muestra las consecuencias y pide escribir el nombre para confirmar.
+// Eliminar un evento (su organizador) o darlo de baja (un ADMIN de NeoPass,
+// desde Administración): muestra las consecuencias y pide escribir el nombre
+// para confirmar. El ADMIN además confirma con su contraseña.
 export default function DeleteEventModal({
   event,
   open,
@@ -27,24 +28,36 @@ export default function DeleteEventModal({
   onDeleted: () => void;
   // El organizador: cuántas entradas vendió, su nombre y el email de su
   // cuenta. null: un ADMIN que lo da de baja.
-  asOrganizer: { ticketsSold: number; name: string; accountEmail: string } | null;
+  asOrganizer: {
+    ticketsSold: number;
+    name: string;
+    accountEmail: string;
+  } | null;
 }) {
   const ids = useId();
   const [typed, setTyped] = useState('');
   const [contactEmail, setContactEmail] = useState('');
+  const [password, setPassword] = useState('');
   const [deleting, setDeleting] = useState(false);
-  const confirmed = isDeletionConfirmed(typed, event.title);
+  const confirmed =
+    isDeletionConfirmed(typed, event.title) &&
+    (asOrganizer !== null || password.length > 0);
   const chosenEmail = contactEmail.trim();
 
   const submit = async () => {
     setDeleting(true);
     try {
-      const res = await apiFetch(`/events/${event.id}`, {
-        method: 'DELETE',
-        body: JSON.stringify(
-          asOrganizer && chosenEmail ? { contactEmail: chosenEmail } : {},
-        ),
-      });
+      const res = asOrganizer
+        ? await apiFetch(`/events/${event.id}`, {
+            method: 'DELETE',
+            body: JSON.stringify(
+              chosenEmail ? { contactEmail: chosenEmail } : {},
+            ),
+          })
+        : await apiFetch(`/admin/events/${event.id}/take-down`, {
+            method: 'POST',
+            body: JSON.stringify({ password }),
+          });
       if (res.ok) {
         onDeleted();
         return;
@@ -111,12 +124,12 @@ export default function DeleteEventModal({
                 entradas.
               </li>
               <li>
-                El organizador y su staff lo siguen viendo, con sus ventas,
-                como eliminado.
+                El organizador y su staff lo siguen viendo, con sus ventas, como
+                eliminado.
               </li>
               <li>
-                Quien compró ve el aviso «NeoPass dio de baja este evento» con el
-                email del organizador para consultas o devoluciones.
+                Quien compró ve el aviso «NeoPass dio de baja este evento» con
+                el email del organizador para consultas o devoluciones.
               </li>
               <li>Si fue un error, lo podés restaurar desde Administración.</li>
             </>
@@ -177,6 +190,25 @@ export default function DeleteEventModal({
             className={INPUT_CLASS}
           />
         </div>
+
+        {!asOrganizer && (
+          <div>
+            <label
+              htmlFor={`${ids}-password`}
+              className="block text-sm text-neutral-300 mb-2"
+            >
+              Tu contraseña
+            </label>
+            <input
+              id={`${ids}-password`}
+              type="password"
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+              autoComplete="current-password"
+              className={INPUT_CLASS}
+            />
+          </div>
+        )}
 
         <div className="flex gap-3">
           <button

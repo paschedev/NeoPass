@@ -182,10 +182,9 @@ describe('Panel ADMIN: eventos', () => {
     const dialog = screen.getByRole('dialog', {
       name: 'Cargo de servicio de Fiesta de primavera',
     });
-    fireEvent.change(
-      within(dialog).getByLabelText('Cargo de servicio (%)'),
-      { target: { value: '8,5' } },
-    );
+    fireEvent.change(within(dialog).getByLabelText('Cargo de servicio (%)'), {
+      target: { value: '8,5' },
+    });
     expect(dialog).toHaveTextContent(
       'Pasa de 15 % a 8,5 %: una entrada de $10.000 le cuesta $11.301 a quien compra. NeoPass se queda con $850 y el organizador recibe $9.548,50 después de Mercado Pago.',
     );
@@ -214,10 +213,9 @@ describe('Panel ADMIN: eventos', () => {
     );
     const dialog = screen.getByRole('dialog');
 
-    fireEvent.change(
-      within(dialog).getByLabelText('Cargo de servicio (%)'),
-      { target: { value: '150' } },
-    );
+    fireEvent.change(within(dialog).getByLabelText('Cargo de servicio (%)'), {
+      target: { value: '150' },
+    });
     fireEvent.click(within(dialog).getByRole('button', { name: 'Guardar' }));
 
     expect(
@@ -247,10 +245,9 @@ describe('Panel ADMIN: eventos', () => {
       }),
     );
     const dialog = screen.getByRole('dialog');
-    fireEvent.change(
-      within(dialog).getByLabelText('Cargo de servicio (%)'),
-      { target: { value: '8' } },
-    );
+    fireEvent.change(within(dialog).getByLabelText('Cargo de servicio (%)'), {
+      target: { value: '8' },
+    });
     fireEvent.click(within(dialog).getByRole('button', { name: 'Guardar' }));
 
     await waitFor(() =>
@@ -291,7 +288,10 @@ describe('Panel ADMIN: eventos', () => {
     async (_, deletedByNeoPass, who) => {
       server(
         eventsPage([
-          adminEvent({ deletedAt: '2026-10-12T17:05:00.000Z', deletedByNeoPass }),
+          adminEvent({
+            deletedAt: '2026-10-12T17:05:00.000Z',
+            deletedByNeoPass,
+          }),
         ]),
       );
 
@@ -356,7 +356,7 @@ describe('Panel ADMIN: eventos', () => {
     }
   });
 
-  it('dar de baja usa el aviso de la página pública y la tarjeta pasa a eliminada', async () => {
+  it('dar de baja pide el nombre y la contraseña, y la tarjeta pasa a eliminada', async () => {
     server(eventsPage([adminEvent()]));
     renderEvents();
     fireEvent.click(
@@ -372,14 +372,19 @@ describe('Panel ADMIN: eventos', () => {
       within(dialog).getByLabelText(/Escribí el nombre del evento/),
       { target: { value: 'Fiesta de primavera' } },
     );
-    fireEvent.click(within(dialog).getByRole('button', { name: 'Dar de baja' }));
+    const confirm = within(dialog).getByRole('button', { name: 'Dar de baja' });
+    expect(confirm).toBeDisabled();
+    fireEvent.change(within(dialog).getByLabelText('Tu contraseña'), {
+      target: { value: 'clave' },
+    });
+    fireEvent.click(confirm);
 
     await waitFor(() =>
       expect(toast.success).toHaveBeenCalledWith('Evento dado de baja'),
     );
-    expect(apiFetch).toHaveBeenCalledWith('/events/e1', {
-      method: 'DELETE',
-      body: JSON.stringify({}),
+    expect(apiFetch).toHaveBeenCalledWith('/admin/events/e1/take-down', {
+      method: 'POST',
+      body: JSON.stringify({ password: 'clave' }),
     });
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     const card = await eventCard('Fiesta de primavera');
