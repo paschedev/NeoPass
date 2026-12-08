@@ -197,3 +197,18 @@ input:-webkit-autofill:active {
   -webkit-text-fill-color: white !important;
   transition: background-color 5000s ease-in-out 0s;
 }
+
+/* El iPhone agranda la página al tocar un campo con letra de menos de 16 px
+   y la deja cortada a los costados. En el celular, los campos con letra chica
+   pasan a 16 px; los de letra más grande quedan como están. Fuera de las capas
+   de Tailwind, esta regla gana sobre text-sm y text-xs. */
+@media (width < 48rem) {
+  :is(input, select, textarea):is(
+    .text-xs,
+    .text-sm,
+    .text-\[10px\],
+    .text-\[11px\]
+  ) {
+    font-size: 16px;
+  }
+}
