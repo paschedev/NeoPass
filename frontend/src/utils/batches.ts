@@ -9,7 +9,12 @@ type SaleWindow = { publishAt: string | null; closeAt: string | null };
 
 type BatchForStatus = SaleWindow & {
   isVisible: boolean;
-  ticketTypes: { stock: number; sold?: number; reserved?: number }[];
+  ticketTypes: {
+    stock: number;
+    sold?: number;
+    reserved?: number;
+    removedFromSaleAt?: string | null;
+  }[];
 };
 
 const HOUR_MS = 60 * 60 * 1000;
@@ -41,8 +46,13 @@ export function getBatchSaleStatus(
 ): BatchSaleStatus {
   if (!batch.isVisible) return 'HIDDEN';
   if (batch.closeAt && now >= new Date(batch.closeAt)) return 'ENDED';
+  // Con todas sus entradas fuera de venta, la tanda no vende más.
+  const onSale = batch.ticketTypes.filter(
+    ({ removedFromSaleAt }) => !removedFromSaleAt,
+  );
+  if (batch.ticketTypes.length > 0 && onSale.length === 0) return 'ENDED';
   if (batch.publishAt && now < new Date(batch.publishAt)) return 'UPCOMING';
-  const hasAvailable = batch.ticketTypes.some(
+  const hasAvailable = onSale.some(
     ({ stock, sold = 0, reserved = 0 }) => stock - sold - reserved > 0,
   );
   return hasAvailable ? 'ON_SALE' : 'SOLD_OUT';
@@ -148,4 +158,21 @@ export function getSimultaneousBatches(
     }
   });
   return pairs;
+}
+
+// Nombres que usan dos o más tandas del evento, sin distinguir mayúsculas ni
+// espacios de más, escritos como la primera que lo usa. Está permitido, pero
+// en el panel, el historial y la página del evento se confunden.
+export function getRepeatedBatchNames(
+  batches: { name: string }[],
+): { name: string; count: number }[] {
+  const byKey = new Map<string, { name: string; count: number }>();
+  for (const { name } of batches) {
+    const key = name.trim().toLocaleLowerCase('es');
+    if (!key) continue;
+    const seen = byKey.get(key);
+    if (seen) seen.count += 1;
+    else byKey.set(key, { name: name.trim(), count: 1 });
+  }
+  return [...byKey.values()].filter(({ count }) => count > 1);
 }

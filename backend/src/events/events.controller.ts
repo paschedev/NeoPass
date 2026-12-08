@@ -227,6 +227,21 @@ export class EventsController {
     );
   }
 
+  // Takes one ticket type off sale for good (its tickets stay valid).
+  @UseGuards(JwtAuthGuard)
+  @Delete(':id/ticket-types/:ticketTypeId/sale')
+  removeTicketTypeFromSale(
+    @Param('id', ParseIdPipe) eventId: string,
+    @Param('ticketTypeId', ParseIdPipe) ticketTypeId: string,
+    @CurrentUser('userId') userId: string,
+  ) {
+    return this.eventsService.removeTicketTypeFromSale(
+      eventId,
+      userId,
+      ticketTypeId,
+    );
+  }
+
   // --- STAFF ENDPOINTS ---
 
   @UseGuards(JwtAuthGuard)

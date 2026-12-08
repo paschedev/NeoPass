@@ -5,6 +5,7 @@ import {
   getBatchSaleActions,
   getBatchSaleStatus,
   getBatchWindowErrors,
+  getRepeatedBatchNames,
   getSimultaneousBatches,
   saleEndsOnSave,
 } from './batches';
@@ -27,6 +28,25 @@ function batch(overrides: Partial<Parameters<typeof getBatchSaleStatus>[0]>) {
 describe('getBatchSaleStatus', () => {
   it('una tanda visible, sin fechas y con entradas está a la venta', () => {
     expect(getBatchSaleStatus(batch({}), now)).toBe('ON_SALE');
+  });
+
+  it('una entrada fuera de venta no cuenta: si las demás están agotadas, la tanda está agotada', () => {
+    const vipRemoved = batch({
+      ticketTypes: [
+        { stock: 100, sold: 31, removedFromSaleAt: at(-1) },
+        { stock: 8, sold: 8 },
+      ],
+    });
+
+    expect(getBatchSaleStatus(vipRemoved, now)).toBe('SOLD_OUT');
+  });
+
+  it('con todas sus entradas fuera de venta se ve finalizada', () => {
+    const allRemoved = batch({
+      ticketTypes: [{ stock: 8, sold: 8, removedFromSaleAt: at(-1) }],
+    });
+
+    expect(getBatchSaleStatus(allRemoved, now)).toBe('ENDED');
   });
 
   it('una tanda oculta se ve oculta aunque esté en fecha', () => {
@@ -209,5 +229,29 @@ describe('getSimultaneousBatches', () => {
         now,
       ),
     ).toEqual([]);
+  });
+});
+
+describe('getRepeatedBatchNames', () => {
+  const named = (...names: string[]) => names.map((name) => ({ name }));
+
+  it('avisa cada nombre que usan dos o más tandas, con cuántas lo usan', () => {
+    expect(
+      getRepeatedBatchNames(
+        named('Early Tickets', 'Tanda 1', 'Tanda 1', 'Tanda 2'),
+      ),
+    ).toEqual([{ name: 'Tanda 1', count: 2 }]);
+  });
+
+  it('no distingue mayúsculas ni espacios de más, y muestra el primero como se escribió', () => {
+    expect(
+      getRepeatedBatchNames(named('Tanda 1', ' tanda 1 ', 'TANDA 1')),
+    ).toEqual([{ name: 'Tanda 1', count: 3 }]);
+  });
+
+  it('con nombres distintos o vacíos no avisa nada', () => {
+    expect(getRepeatedBatchNames(named('Tanda 1', 'Tanda 2', '', ' '))).toEqual(
+      [],
+    );
   });
 });

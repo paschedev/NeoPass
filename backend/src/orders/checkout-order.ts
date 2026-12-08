@@ -15,6 +15,7 @@ export type CheckoutTicketType = {
   stock: number;
   sold: number;
   reserved: number;
+  removedFromSaleAt: Date | null;
   batch: {
     isVisible: boolean;
     publishAt: Date | null;
@@ -92,6 +93,9 @@ export function buildCheckoutOrder<T extends CheckoutTicketType>(
       throw new ConflictException(
         'Esta tanda no está a la venta en este momento.',
       );
+    }
+    if (ticketType.removedFromSaleAt) {
+      throw new ConflictException('Esta entrada ya no está a la venta.');
     }
     const available = ticketType.stock - ticketType.sold - ticketType.reserved;
     if (available < item.quantity) {

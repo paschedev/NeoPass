@@ -80,6 +80,8 @@ const ticketTypeSchema = z
     ),
     sold: z.number().optional(),
     reserved: z.number().optional(),
+    // Cuándo se quitó de la venta (lo pone el servidor; no se edita).
+    removedFromSaleAt: z.string().nullable().optional(),
   })
   .superRefine((ticket, ctx) => {
     const taken = (ticket.sold ?? 0) + (ticket.reserved ?? 0);
@@ -246,6 +248,7 @@ type SavedBatch = {
     stock: number;
     sold?: number;
     reserved?: number;
+    removedFromSaleAt?: string | null;
   }[];
 };
 
@@ -293,6 +296,7 @@ export function toEventFormInput(event: SavedEvent): EventFormInput {
         stock: String(ticket.stock),
         sold: ticket.sold,
         reserved: ticket.reserved,
+        removedFromSaleAt: ticket.removedFromSaleAt ?? null,
       })),
     })),
   };

@@ -407,7 +407,9 @@ describe('toEventFormInput', () => {
           publishAt: null,
           closeAt: '2026-10-10T20:00:00.000Z',
           publishWhenPreviousSoldOut: false,
-          ticketTypes: [{ ...general, stock: '100' }],
+          ticketTypes: [
+            { ...general, stock: '100', removedFromSaleAt: null },
+          ],
         },
       ],
     });

@@ -5,7 +5,7 @@ import { AlertTriangle, Plus, Ticket } from 'lucide-react';
 import { useFieldArray, useFormContext, useWatch } from 'react-hook-form';
 import BatchCard, { type TicketPreset } from '@/components/tandas/BatchCard';
 import { apiFetch } from '@/utils/api';
-import { getSimultaneousBatches } from '@/utils/batches';
+import { getRepeatedBatchNames, getSimultaneousBatches } from '@/utils/batches';
 import type { EventFormInput } from '@/utils/event-form';
 
 // Tandas del evento dentro de EventForm (useFieldArray sobre `batches`).
@@ -42,6 +42,7 @@ export default function TandasManager({
   const simultaneous = eventEnd
     ? getSimultaneousBatches(batches, new Date(eventEnd), new Date())
     : [];
+  const repeatedNames = getRepeatedBatchNames(batches);
   const savedCloseAt = new Map(saved.map((batch) => [batch.id, batch.closeAt]));
 
   const addBatch = () =>
@@ -76,6 +77,22 @@ export default function TandasManager({
           </button>
         )}
       </div>
+
+      {repeatedNames.length > 0 && (
+        <div className="bg-amber-500/10 border border-amber-500/20 rounded-2xl p-4 text-sm text-amber-200 flex gap-3">
+          <AlertTriangle className="w-5 h-5 shrink-0 text-amber-400" />
+          <div>
+            {repeatedNames.map(({ name, count }) => (
+              <p key={name}>
+                Hay {count} tandas que se llaman «{name}».
+              </p>
+            ))}
+            <p className="text-amber-200/70 mt-1">
+              Conviene ponerles nombres distintos para no confundirlas.
+            </p>
+          </div>
+        </div>
+      )}
 
       {simultaneous.length > 0 && (
         <div className="bg-amber-500/10 border border-amber-500/20 rounded-2xl p-4 text-sm text-amber-200 flex gap-3">

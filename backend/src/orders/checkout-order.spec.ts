@@ -11,6 +11,7 @@ function ticketType(id: string): CheckoutTicketType {
     stock: 10,
     sold: 0,
     reserved: 0,
+    removedFromSaleAt: null,
     batch: { isVisible: true, publishAt: null, closeAt: null },
     event: {
       id: 'evento',
@@ -49,5 +50,16 @@ describe('buildCheckoutOrder', () => {
       order.orderItems.map((item) => item.ticketTypeId);
     expect(ids(fromOneBuyer)).toEqual(['a-general', 'b-vip']);
     expect(ids(fromAnother)).toEqual(['a-general', 'b-vip']);
+  });
+
+  it('una entrada quitada de la venta no se compra, aunque su tanda siga vendiendo', () => {
+    const vip = {
+      ...ticketType('vip'),
+      removedFromSaleAt: new Date('2026-11-18T11:00:00.000Z'),
+    };
+
+    expect(() =>
+      buildCheckoutOrder([{ ticketTypeId: 'vip', quantity: 1 }], [vip], now),
+    ).toThrow('Esta entrada ya no está a la venta.');
   });
 });

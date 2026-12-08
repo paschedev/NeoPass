@@ -313,6 +313,10 @@ model TicketType {
   stock       Int
   sold        Int            @default(0)
   reserved    Int            @default(0)
+  // When the organizer took it off sale, for good: buyers stop seeing it and
+  // can't buy it, its tickets stay valid and it still goes out as a free
+  // ticket. Null = it sells with its batch.
+  removedFromSaleAt DateTime?
 
   tickets     Ticket[]
   orderItems  OrderItem[]
