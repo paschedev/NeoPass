@@ -12,7 +12,12 @@ describe('estado de venta de una tanda', () => {
       isVisible: boolean;
       publishAt: Date | null;
       closeAt: Date | null;
-      ticketTypes: { stock: number; sold: number; reserved: number }[];
+      ticketTypes: {
+        stock: number;
+        sold: number;
+        reserved: number;
+        removedFromSaleAt?: Date | null;
+      }[];
     }> = {},
   ) {
     return {
@@ -95,6 +100,52 @@ describe('estado de venta de una tanda', () => {
         now,
       ),
     ).toBe('HIDDEN');
+  });
+
+  describe('con entradas quitadas de la venta', () => {
+    const removed = { removedFromSaleAt: at(-2) };
+
+    it('una entrada quitada no cuenta: si las demás están agotadas, la tanda está agotada', () => {
+      const vipRemoved = batch({
+        ticketTypes: [
+          { stock: 100, sold: 31, reserved: 0, ...removed },
+          { stock: 8, sold: 8, reserved: 0 },
+        ],
+      });
+
+      expect(getBatchSaleStatus(vipRemoved, eventEnd, now)).toBe('SOLD_OUT');
+    });
+
+    it('si a otra entrada le quedan lugares, la tanda sigue a la venta', () => {
+      const vipRemoved = batch({
+        ticketTypes: [
+          { stock: 100, sold: 31, reserved: 0 },
+          { stock: 8, sold: 8, reserved: 0, ...removed },
+        ],
+      });
+
+      expect(getBatchSaleStatus(vipRemoved, eventEnd, now)).toBe('ON_SALE');
+    });
+
+    it('con todas sus entradas quitadas está finalizada, aunque no haya empezado', () => {
+      const allRemoved = batch({
+        publishAt: at(1),
+        ticketTypes: [{ stock: 10, sold: 2, reserved: 0, ...removed }],
+      });
+
+      expect(getBatchSaleStatus(allRemoved, eventEnd, now)).toBe('ENDED');
+    });
+
+    it('una tanda oculta se ve oculta aunque se hayan quitado todas sus entradas', () => {
+      const hiddenAndRemoved = batch({
+        isVisible: false,
+        ticketTypes: [{ stock: 10, sold: 2, reserved: 0, ...removed }],
+      });
+
+      expect(getBatchSaleStatus(hiddenAndRemoved, eventEnd, now)).toBe(
+        'HIDDEN',
+      );
+    });
   });
 
   it('la ventana de venta no mira el stock', () => {

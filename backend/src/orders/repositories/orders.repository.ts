@@ -37,6 +37,7 @@ export class OrdersRepository {
         stock: true,
         sold: true,
         reserved: true,
+        removedFromSaleAt: true,
         batch: { select: { isVisible: true, publishAt: true, closeAt: true } },
         event: {
           select: {

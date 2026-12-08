@@ -10,6 +10,10 @@ import { type BatchSaleAction, getBatchSaleActions } from '@/utils/batches';
 import type { EventFormInput } from '@/utils/event-form';
 import toast from '@/utils/toast';
 
+// La acción que se está confirmando. Desde el tachito de una tanda con ventas
+// se ofrece finalizarla, y el diálogo explica por qué no se borra.
+export type PendingSale = { action: BatchSaleAction; fromDelete?: boolean };
+
 type SavedSale = {
   isVisible: boolean;
   publishAt: string | null;
@@ -85,17 +89,21 @@ export default function BatchSaleActions({
   eventId,
   batchIndex,
   eventInProgress,
+  pending,
+  onPendingChange,
   onApplied,
 }: {
   eventId: string;
   batchIndex: number;
   eventInProgress: boolean;
+  pending: PendingSale | null;
+  onPendingChange: (pending: PendingSale | null) => void;
   onApplied: (saved: SavedSale) => void;
 }) {
   const titleId = useId();
   const { control, setValue } = useFormContext<EventFormInput>();
   const batch = useWatch({ control, name: `batches.${batchIndex}` });
-  const [pending, setPending] = useState<BatchSaleAction | null>(null);
+  const setPending = onPendingChange;
   const [submitting, setSubmitting] = useState(false);
 
   const apply = async (action: BatchSaleAction) => {
@@ -127,7 +135,7 @@ export default function BatchSaleActions({
   const close = () => {
     if (!submitting) setPending(null);
   };
-  const confirming = pending ? ACTIONS[pending] : null;
+  const confirming = pending ? ACTIONS[pending.action] : null;
 
   return (
     <div className="mt-4 pt-4 border-t border-white/10 flex flex-col sm:flex-row sm:justify-end gap-2">
@@ -137,7 +145,7 @@ export default function BatchSaleActions({
           <button
             key={action}
             type="button"
-            onClick={() => setPending(action)}
+            onClick={() => setPending({ action })}
             className={`min-h-[40px] inline-flex items-center justify-center gap-2 px-4 py-2 rounded-xl border text-sm font-medium transition-colors focus:outline-none focus-visible:ring-2 ${buttonClass}`}
           >
             <Icon className="w-4 h-4" /> {label}
@@ -157,6 +165,7 @@ export default function BatchSaleActions({
               {confirming.question(batch.name)}
             </h2>
             <p className="text-sm text-neutral-400 mb-8">
+              {pending.fromDelete && 'Tiene ventas y no se puede borrar. '}
               {confirming.consequence}
             </p>
             <div className="flex gap-3">
@@ -170,7 +179,7 @@ export default function BatchSaleActions({
               </button>
               <button
                 type="button"
-                onClick={() => void apply(pending)}
+                onClick={() => void apply(pending.action)}
                 disabled={submitting}
                 className={`flex-1 px-4 py-3 rounded-xl font-medium text-white transition-colors disabled:opacity-50 ${confirming.confirmClass}`}
               >

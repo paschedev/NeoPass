@@ -29,6 +29,25 @@ describe('getBatchSaleStatus', () => {
     expect(getBatchSaleStatus(batch({}), now)).toBe('ON_SALE');
   });
 
+  it('una entrada fuera de venta no cuenta: si las demás están agotadas, la tanda está agotada', () => {
+    const vipRemoved = batch({
+      ticketTypes: [
+        { stock: 100, sold: 31, removedFromSaleAt: at(-1) },
+        { stock: 8, sold: 8 },
+      ],
+    });
+
+    expect(getBatchSaleStatus(vipRemoved, now)).toBe('SOLD_OUT');
+  });
+
+  it('con todas sus entradas fuera de venta se ve finalizada', () => {
+    const allRemoved = batch({
+      ticketTypes: [{ stock: 8, sold: 8, removedFromSaleAt: at(-1) }],
+    });
+
+    expect(getBatchSaleStatus(allRemoved, now)).toBe('ENDED');
+  });
+
   it('una tanda oculta se ve oculta aunque esté en fecha', () => {
     expect(getBatchSaleStatus(batch({ isVisible: false }), now)).toBe('HIDDEN');
   });

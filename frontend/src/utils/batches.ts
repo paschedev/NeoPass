@@ -9,7 +9,12 @@ type SaleWindow = { publishAt: string | null; closeAt: string | null };
 
 type BatchForStatus = SaleWindow & {
   isVisible: boolean;
-  ticketTypes: { stock: number; sold?: number; reserved?: number }[];
+  ticketTypes: {
+    stock: number;
+    sold?: number;
+    reserved?: number;
+    removedFromSaleAt?: string | null;
+  }[];
 };
 
 const HOUR_MS = 60 * 60 * 1000;
@@ -41,8 +46,13 @@ export function getBatchSaleStatus(
 ): BatchSaleStatus {
   if (!batch.isVisible) return 'HIDDEN';
   if (batch.closeAt && now >= new Date(batch.closeAt)) return 'ENDED';
+  // Con todas sus entradas fuera de venta, la tanda no vende más.
+  const onSale = batch.ticketTypes.filter(
+    ({ removedFromSaleAt }) => !removedFromSaleAt,
+  );
+  if (batch.ticketTypes.length > 0 && onSale.length === 0) return 'ENDED';
   if (batch.publishAt && now < new Date(batch.publishAt)) return 'UPCOMING';
-  const hasAvailable = batch.ticketTypes.some(
+  const hasAvailable = onSale.some(
     ({ stock, sold = 0, reserved = 0 }) => stock - sold - reserved > 0,
   );
   return hasAvailable ? 'ON_SALE' : 'SOLD_OUT';

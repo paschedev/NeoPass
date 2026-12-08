@@ -581,6 +581,212 @@ describe('EventForm', () => {
     });
   });
 
+  describe('quitar una entrada de la venta', () => {
+    const REMOVE_PATH = '/events/e1/ticket-types/t2/sale';
+    const REMOVED_AT = '2026-10-01T15:00:00.000Z';
+    const vip = {
+      id: 't2',
+      name: 'VIP',
+      price: '40000.00',
+      stock: '8',
+      sold: 8,
+      reserved: 0,
+    };
+
+    const renderSaved = (batches: FormBatch[], onSubmit = vi.fn()) => {
+      const values = { ...saved, batches };
+      render(
+        <EventForm
+          mode="edit"
+          eventId="e1"
+          rules={{ phase: 'NOT_STARTED', saved: values }}
+          defaultValues={values}
+          onSubmit={onSubmit}
+        />,
+      );
+      return onSubmit;
+    };
+
+    const serverAnswers = (answer: Response) =>
+      vi
+        .mocked(apiFetch)
+        .mockImplementation(async (path) =>
+          path.endsWith('/sale') ? answer : Response.json([]),
+        );
+
+    const removeCalls = () =>
+      vi
+        .mocked(apiFetch)
+        .mock.calls.filter(([path]) =>
+          path.startsWith('/events/e1/ticket-types'),
+        );
+
+    const row = (name: string) =>
+      within(screen.getByRole('group', { name: `Entrada ${name}` }));
+
+    const confirm = (name: RegExp) =>
+      fireEvent.click(
+        within(screen.getByRole('dialog')).getByRole('button', { name }),
+      );
+
+    it('el tachito de una entrada con ventas ofrece quitarla de la venta, y cancelar no cambia nada', () => {
+      renderSaved([savedBatch({ ticketTypes: [general, vip] })]);
+
+      fireEvent.click(
+        row('VIP').getByRole('button', { name: 'Eliminar entrada' }),
+      );
+
+      const dialog = within(screen.getByRole('dialog'));
+      expect(
+        dialog.getByRole('heading', { name: '¿Quitar «VIP» de la venta?' }),
+      ).toBeInTheDocument();
+      expect(
+        dialog.getByText(/Ya tiene 8 vendidas y no se puede borrar\./),
+      ).toBeInTheDocument();
+      expect(dialog.getByText(/No se puede deshacer\./)).toBeInTheDocument();
+      confirm(/cancelar/i);
+
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+      expect(removeCalls()).toHaveLength(0);
+      expect(row('VIP').queryByText('Fuera de venta')).not.toBeInTheDocument();
+    });
+
+    it('al confirmar se aplica en el momento: la fila queda fuera de venta, sin tachito y sin poder editarse', async () => {
+      serverAnswers(Response.json({ id: 't2', removedFromSaleAt: REMOVED_AT }));
+      renderSaved([savedBatch({ ticketTypes: [general, vip] })]);
+
+      fireEvent.click(
+        row('VIP').getByRole('button', { name: 'Eliminar entrada' }),
+      );
+      confirm(/quitar de la venta/i);
+
+      expect(await row('VIP').findByText('Fuera de venta')).toBeInTheDocument();
+      expect(removeCalls()).toEqual([[REMOVE_PATH, { method: 'DELETE' }]]);
+      expect(toast.success).toHaveBeenCalledWith('Entrada quitada de la venta');
+      expect(
+        row('VIP').queryByRole('button', { name: 'Eliminar entrada' }),
+      ).not.toBeInTheDocument();
+      expect(row('VIP').getByLabelText('Stock')).toHaveAttribute('readonly');
+      expect(row('VIP').getByLabelText('Precio')).toHaveAttribute('readonly');
+      expect(row('General').getByLabelText('Stock')).not.toHaveAttribute(
+        'readonly',
+      );
+    });
+
+    it('si el servidor lo rechaza, muestra el motivo y la fila no cambia', async () => {
+      serverAnswers(
+        Response.json(
+          { message: 'Esa entrada ya no está a la venta' },
+          { status: 409 },
+        ),
+      );
+      renderSaved([savedBatch({ ticketTypes: [general, vip] })]);
+
+      fireEvent.click(
+        row('VIP').getByRole('button', { name: 'Eliminar entrada' }),
+      );
+      confirm(/quitar de la venta/i);
+
+      await waitFor(() =>
+        expect(toast.error).toHaveBeenCalledWith(
+          'Esa entrada ya no está a la venta',
+        ),
+      );
+      expect(row('VIP').queryByText('Fuera de venta')).not.toBeInTheDocument();
+    });
+
+    it('una entrada quitada de antes se ve fuera de venta y se guarda tal cual', async () => {
+      const onSubmit = renderSaved([
+        savedBatch({
+          ticketTypes: [general, { ...vip, removedFromSaleAt: REMOVED_AT }],
+        }),
+      ]);
+
+      expect(row('VIP').getByText('Fuera de venta')).toBeInTheDocument();
+      fireEvent.click(screen.getByRole('button', { name: /guardar/i }));
+
+      await waitFor(() => expect(onSubmit).toHaveBeenCalled());
+      const [{ batches }] = onSubmit.mock.calls[0];
+      expect(batches[0].ticketTypes[1]).toMatchObject({
+        id: 't2',
+        name: 'VIP',
+        price: 40000,
+        stock: 8,
+      });
+    });
+
+    it('el tachito de una entrada sin ventas la borra del formulario como siempre', () => {
+      renderSaved([savedBatch({ ticketTypes: [general, vip] })]);
+
+      fireEvent.click(
+        row('General').getByRole('button', { name: 'Eliminar entrada' }),
+      );
+
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+      expect(
+        screen.queryByRole('group', { name: 'Entrada General' }),
+      ).not.toBeInTheDocument();
+    });
+
+    it('con el evento en curso el tachito sigue activo y ofrece quitarla, aunque no tenga ventas', () => {
+      const started = {
+        ...saved,
+        startDate: '2026-10-01T10:00',
+        batches: [savedBatch()],
+      };
+      render(
+        <EventForm
+          mode="edit"
+          eventId="e1"
+          rules={{ phase: 'IN_PROGRESS', saved: started }}
+          defaultValues={started}
+          onSubmit={vi.fn()}
+        />,
+      );
+
+      const trash = row('General').getByRole('button', {
+        name: 'Eliminar entrada',
+      });
+      expect(trash).toBeEnabled();
+      fireEvent.click(trash);
+
+      const dialog = within(screen.getByRole('dialog'));
+      expect(
+        dialog.getByRole('heading', { name: '¿Quitar «General» de la venta?' }),
+      ).toBeInTheDocument();
+      expect(dialog.queryByText(/no se puede borrar/)).not.toBeInTheDocument();
+    });
+
+    it('el tachito de una tanda con ventas ofrece finalizar su venta', () => {
+      renderSaved([savedBatch({ ticketTypes: [general, vip] })]);
+
+      fireEvent.click(screen.getByRole('button', { name: 'Eliminar tanda' }));
+
+      const dialog = within(screen.getByRole('dialog'));
+      expect(
+        dialog.getByRole('heading', {
+          name: '¿Finalizar la venta de «Preventa»?',
+        }),
+      ).toBeInTheDocument();
+      expect(
+        dialog.getByText(/Tiene ventas y no se puede borrar\./),
+      ).toBeInTheDocument();
+      expect(
+        screen.getByRole('group', { name: 'Entrada VIP' }),
+      ).toBeInTheDocument();
+    });
+
+    it('una tanda con todas sus entradas fuera de venta se ve finalizada', () => {
+      renderSaved([
+        savedBatch({
+          ticketTypes: [{ ...vip, removedFromSaleAt: REMOVED_AT }],
+        }),
+      ]);
+
+      expect(screen.getByText('Finalizada')).toBeInTheDocument();
+    });
+  });
+
   describe('ubicación en el mapa', () => {
     const OBELISCO = { latitude: -34.6037389, longitude: -58.3815704 };
     const SUGGESTION = {
