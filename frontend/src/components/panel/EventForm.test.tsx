@@ -531,6 +531,29 @@ describe('EventForm', () => {
       ).not.toBeInTheDocument();
     });
 
+    it('una fecha pasada escrita en "Venta hasta" sin guardar no cambia el botón', () => {
+      const values = { ...saved, batches: [savedBatch()] };
+      render(
+        <EventForm
+          mode="edit"
+          eventId="e1"
+          rules={{ phase: 'NOT_STARTED', saved: values }}
+          defaultValues={{
+            ...values,
+            batches: [savedBatch({ closeAt: '2026-10-01T10:00:00.000Z' })],
+          }}
+          onSubmit={vi.fn()}
+        />,
+      );
+
+      expect(
+        screen.getByRole('button', { name: 'Finalizar venta' }),
+      ).toBeInTheDocument();
+      expect(
+        screen.queryByRole('button', { name: 'Reabrir venta' }),
+      ).not.toBeInTheDocument();
+    });
+
     it('una tanda nueva, todavía sin guardar, no tiene acciones', () => {
       renderSaved([savedBatch({ id: undefined, tempId: 'nueva' })]);
 
@@ -579,6 +602,23 @@ describe('EventForm', () => {
         body: JSON.stringify({ action: 'HIDE' }),
       });
     });
+  });
+
+  it('avisa cuando dos tandas tienen el mismo nombre, sin impedir guardar', async () => {
+    const onSubmit = renderEdit([
+      savedBatch({ id: 'b1', name: 'Tanda 1' }),
+      savedBatch({
+        id: 'b2',
+        name: 'Tanda 1',
+        ticketTypes: [{ ...general, id: 't9' }],
+      }),
+    ]);
+
+    expect(
+      screen.getByText('Hay 2 tandas que se llaman «Tanda 1».'),
+    ).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: /guardar/i }));
+    await waitFor(() => expect(onSubmit).toHaveBeenCalled());
   });
 
   describe('quitar una entrada de la venta', () => {

@@ -5,6 +5,7 @@ import {
   getBatchSaleActions,
   getBatchSaleStatus,
   getBatchWindowErrors,
+  getRepeatedBatchNames,
   getSimultaneousBatches,
   saleEndsOnSave,
 } from './batches';
@@ -228,5 +229,29 @@ describe('getSimultaneousBatches', () => {
         now,
       ),
     ).toEqual([]);
+  });
+});
+
+describe('getRepeatedBatchNames', () => {
+  const named = (...names: string[]) => names.map((name) => ({ name }));
+
+  it('avisa cada nombre que usan dos o más tandas, con cuántas lo usan', () => {
+    expect(
+      getRepeatedBatchNames(
+        named('Early Tickets', 'Tanda 1', 'Tanda 1', 'Tanda 2'),
+      ),
+    ).toEqual([{ name: 'Tanda 1', count: 2 }]);
+  });
+
+  it('no distingue mayúsculas ni espacios de más, y muestra el primero como se escribió', () => {
+    expect(
+      getRepeatedBatchNames(named('Tanda 1', ' tanda 1 ', 'TANDA 1')),
+    ).toEqual([{ name: 'Tanda 1', count: 3 }]);
+  });
+
+  it('con nombres distintos o vacíos no avisa nada', () => {
+    expect(getRepeatedBatchNames(named('Tanda 1', 'Tanda 2', '', ' '))).toEqual(
+      [],
+    );
   });
 });

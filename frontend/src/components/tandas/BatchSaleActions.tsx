@@ -89,6 +89,7 @@ export default function BatchSaleActions({
   eventId,
   batchIndex,
   eventInProgress,
+  savedCloseAt,
   pending,
   onPendingChange,
   onApplied,
@@ -96,6 +97,9 @@ export default function BatchSaleActions({
   eventId: string;
   batchIndex: number;
   eventInProgress: boolean;
+  // Fin de venta guardado: las acciones dependen de lo guardado, no de una
+  // fecha escrita en el formulario que todavía no se guardó.
+  savedCloseAt: string | null;
   pending: PendingSale | null;
   onPendingChange: (pending: PendingSale | null) => void;
   onApplied: (saved: SavedSale) => void;
@@ -139,7 +143,11 @@ export default function BatchSaleActions({
 
   return (
     <div className="mt-4 pt-4 border-t border-white/10 flex flex-col sm:flex-row sm:justify-end gap-2">
-      {getBatchSaleActions(batch, new Date(), eventInProgress).map((action) => {
+      {getBatchSaleActions(
+        { isVisible: batch.isVisible, closeAt: savedCloseAt },
+        new Date(),
+        eventInProgress,
+      ).map((action) => {
         const { label, icon: Icon, buttonClass } = ACTIONS[action];
         return (
           <button

@@ -285,6 +285,7 @@ export default function BatchCard({
           eventId={eventId}
           batchIndex={index}
           eventInProgress={locked}
+          savedCloseAt={storedCloseAt ?? null}
           pending={pendingSale}
           onPendingChange={setPendingSale}
           onApplied={({ closeAt }) => setStoredCloseAt(closeAt)}

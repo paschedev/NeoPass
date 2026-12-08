@@ -159,3 +159,20 @@ export function getSimultaneousBatches(
   });
   return pairs;
 }
+
+// Nombres que usan dos o más tandas del evento, sin distinguir mayúsculas ni
+// espacios de más, escritos como la primera que lo usa. Está permitido, pero
+// en el panel, el historial y la página del evento se confunden.
+export function getRepeatedBatchNames(
+  batches: { name: string }[],
+): { name: string; count: number }[] {
+  const byKey = new Map<string, { name: string; count: number }>();
+  for (const { name } of batches) {
+    const key = name.trim().toLocaleLowerCase('es');
+    if (!key) continue;
+    const seen = byKey.get(key);
+    if (seen) seen.count += 1;
+    else byKey.set(key, { name: name.trim(), count: 1 });
+  }
+  return [...byKey.values()].filter(({ count }) => count > 1);
+}
