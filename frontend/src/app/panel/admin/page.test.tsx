@@ -76,6 +76,22 @@ describe('Página del panel ADMIN', () => {
 
     expect(tab('Eventos')).toHaveAttribute('href', '/panel/admin?tab=eventos');
     expect(tab('Tickets')).toHaveAttribute('href', '/panel/admin?tab=tickets');
+    expect(tab('Usuarios')).toHaveAttribute(
+      'href',
+      '/panel/admin?tab=usuarios',
+    );
+  });
+
+  it('abre la pestaña Usuarios con la búsqueda que dice la URL', async () => {
+    adminAt('tab=usuarios&q=ana');
+
+    render(<AdminPage />);
+
+    expect(
+      await screen.findByText('No hay cuentas que coincidan con la búsqueda.'),
+    ).toBeInTheDocument();
+    expect(apiFetch).toHaveBeenCalledWith('/admin/users?q=ana&page=1');
+    expect(tab('Usuarios')).toHaveAttribute('aria-current', 'page');
   });
 
   it('abre la pestaña y la búsqueda que dice la URL', async () => {

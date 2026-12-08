@@ -26,7 +26,8 @@ function renderModal(
   return onDeleted;
 }
 
-const confirmButton = () => screen.getByRole('button', { name: /^Eliminar|^Dar de baja/ });
+const confirmButton = () =>
+  screen.getByRole('button', { name: /^Eliminar|^Dar de baja/ });
 
 function typeName(name: string) {
   fireEvent.change(screen.getByLabelText(/Escribí el nombre del evento/), {
@@ -112,21 +113,32 @@ describe('DeleteEventModal', () => {
     );
   });
 
-  it('como ADMIN da de baja sin pedir email y avisa que se muestra el del organizador', async () => {
-    vi.mocked(apiFetch).mockResolvedValue(new Response(null, { status: 200 }));
-    renderModal(null);
+  it('como ADMIN da de baja con su contraseña, sin pedir email, y avisa que se muestra el del organizador', async () => {
+    vi.mocked(apiFetch).mockResolvedValue(new Response(null, { status: 201 }));
+    const onDeleted = renderModal(null);
 
-    expect(screen.queryByLabelText(/Email de contacto/)).not.toBeInTheDocument();
+    expect(
+      screen.queryByLabelText(/Email de contacto/),
+    ).not.toBeInTheDocument();
     expect(screen.getByText(/email del organizador/)).toBeInTheDocument();
     typeName('Fiesta de primavera');
+    expect(confirmButton()).toBeDisabled();
+    fireEvent.change(screen.getByLabelText('Tu contraseña'), {
+      target: { value: 'clave' },
+    });
     fireEvent.click(confirmButton());
 
-    await waitFor(() =>
-      expect(apiFetch).toHaveBeenCalledWith('/events/event-1', {
-        method: 'DELETE',
-        body: JSON.stringify({}),
-      }),
-    );
+    await waitFor(() => expect(onDeleted).toHaveBeenCalled());
+    expect(apiFetch).toHaveBeenCalledWith('/admin/events/event-1/take-down', {
+      method: 'POST',
+      body: JSON.stringify({ password: 'clave' }),
+    });
+  });
+
+  it('el organizador no escribe contraseña', () => {
+    renderModal({ ticketsSold: 0, accountEmail: 'org@example.com' });
+
+    expect(screen.queryByLabelText('Tu contraseña')).not.toBeInTheDocument();
   });
 
   it('como ADMIN avisa que se puede restaurar desde Administración', () => {

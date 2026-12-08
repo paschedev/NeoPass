@@ -17,7 +17,6 @@ import {
   StaffRole,
   Prisma,
   TicketStatus,
-  UserRole,
 } from '@prisma/client';
 import { NotificationsService } from '../notifications/notifications.service';
 import {
@@ -620,26 +619,44 @@ export class EventsService {
   }
 
   // The event leaves the public site and stays, read only, for its organizer,
-  // its staff and its buyers, sales included. Its owner deletes it and a
-  // NeoPass admin takes it down; a co-organizer can't, and to anyone else it
-  // doesn't exist. Buyers see the contact the owner chose, or their account
-  // email.
-  async remove(
-    id: string,
-    user: { userId: string; role: UserRole },
-    contactEmail?: string,
-  ) {
+  // its staff and its buyers, sales included. Only its owner deletes it; a
+  // co-organizer can't, and to anyone else it doesn't exist. Buyers see the
+  // contact the owner chose, or their account email.
+  async remove(id: string, userId: string, contactEmail?: string) {
     const event = await this.eventsRepository.findForDeletion(id);
-    const isOwner = event?.organizerId === user.userId;
-    if (!isOwner && user.role !== 'ADMIN') {
-      await this.eventAccess.assertOwner(id, user.userId);
+    if (event?.organizerId !== userId) {
+      await this.eventAccess.assertOwner(id, userId);
     }
     if (!event) throw new NotFoundException('Evento no encontrado');
+    await this.markDeleted(
+      event,
+      userId,
+      contactEmail || event.organizer.email,
+      false,
+    );
+  }
 
+  // NeoPass takes an event down from its admin panel, which already checked
+  // who asks. Buyers see the organizer's account email.
+  async takeDown(id: string, adminId: string) {
+    const event = await this.eventsRepository.findForDeletion(id);
+    if (!event) throw new NotFoundException('Evento no encontrado');
+    await this.markDeleted(event, adminId, event.organizer.email, true);
+  }
+
+  private async markDeleted(
+    event: NonNullable<
+      Awaited<ReturnType<EventsRepository['findForDeletion']>>
+    >,
+    actorId: string,
+    contactEmail: string,
+    byNeoPass: boolean,
+  ) {
+    const { id } = event;
     const deleted = await this.eventsRepository.markDeleted(id, {
       deletedAt: new Date(),
-      deletedById: user.userId,
-      deletionContactEmail: (isOwner && contactEmail) || event.organizer.email,
+      deletedById: actorId,
+      deletionContactEmail: contactEmail,
     });
     if (!deleted) throw new ConflictException('El evento ya fue eliminado');
 
@@ -648,8 +665,8 @@ export class EventsService {
     try {
       await this.notificationsService.notifyEventDeleted(
         event,
-        user.userId,
-        !isOwner,
+        actorId,
+        byNeoPass,
       );
     } catch (error) {
       this.logger.error(

@@ -1,3 +1,4 @@
+import * as bcrypt from 'bcrypt';
 import request from 'supertest';
 import { mercadoPagoMock } from './mocks/mercadopago';
 import { authHeader } from './utils/auth';
@@ -12,6 +13,7 @@ import { createTestApp, TestApp } from './utils/test-app';
 import { resetDb } from './utils/test-database';
 
 type User = Parameters<typeof authHeader>[1];
+const ADMIN_PASSWORD = 'clave-del-admin';
 type Deletion = {
   byNeoPass: boolean;
   organizerName: string;
@@ -62,6 +64,13 @@ describe('Eliminar un evento', () => {
       .delete(`/events/${eventId}`)
       .set('Authorization', authHeader(t.app, user))
       .send(body);
+  }
+
+  async function createAdmin() {
+    return createUser(t.prisma, {
+      role: 'ADMIN',
+      passwordHash: await bcrypt.hash(ADMIN_PASSWORD, 4),
+    });
   }
 
   async function myTickets(user: User) {
@@ -259,13 +268,28 @@ describe('Eliminar un evento', () => {
       await http().get(`/events/${event.id}`).expect(200);
     });
 
-    it('una cuenta ADMIN da de baja un evento ajeno y el aviso dice que fue NeoPass, con el email del organizador', async () => {
-      const { organizer, event, buyer } = await eventWithSale();
-      const admin = await createUser(t.prisma, { role: 'ADMIN' });
+    it('una cuenta ADMIN ya no da de baja un evento ajeno por la ruta del dueño', async () => {
+      const { event } = await eventWithSale();
+      const admin = await createAdmin();
 
-      await deleteEvent(admin, event.id, {
-        contactEmail: 'admin@neopass.test',
-      }).expect(200);
+      await deleteEvent(admin, event.id).expect(404);
+      await http().get(`/events/${event.id}`).expect(200);
+    });
+  });
+
+  describe('NeoPass lo da de baja desde Administración', () => {
+    function takeDown(user: User, eventId: string, body: object) {
+      return http()
+        .post(`/admin/events/${eventId}/take-down`)
+        .set('Authorization', authHeader(t.app, user))
+        .send(body);
+    }
+
+    it('con la contraseña del ADMIN: sale de la vista pública y el aviso dice que fue NeoPass, con el email del organizador', async () => {
+      const { organizer, event, buyer } = await eventWithSale();
+      const admin = await createAdmin();
+
+      await takeDown(admin, event.id, { password: ADMIN_PASSWORD }).expect(201);
 
       await http().get(`/events/${event.id}`).expect(404);
       const [ticket] = await myTickets(buyer);
@@ -274,6 +298,46 @@ describe('Eliminar un evento', () => {
         organizerName: 'Usuario de prueba',
         contactEmail: organizer.email,
       });
+    });
+
+    it('sin la contraseña o con otra no lo da de baja, y la sesión sigue abierta', async () => {
+      const { event } = await eventWithSale();
+      const admin = await createAdmin();
+
+      await takeDown(admin, event.id, {}).expect(400);
+      const wrong = await takeDown(admin, event.id, { password: 'otra-cosa' });
+      expect(wrong.status).toBe(403);
+      expect((wrong.body as { message: string }).message).toBe(
+        'Contraseña incorrecta.',
+      );
+
+      await http().get(`/events/${event.id}`).expect(200);
+      await http()
+        .get('/auth/me')
+        .set('Authorization', authHeader(t.app, admin))
+        .expect(200);
+    });
+
+    it('una cuenta ADMIN sin contraseña tiene que crearla primero', async () => {
+      const { event } = await eventWithSale();
+      const admin = await createUser(t.prisma, {
+        role: 'ADMIN',
+        passwordHash: null,
+      });
+
+      const res = await takeDown(admin, event.id, { password: 'lo-que-sea' });
+      expect(res.status).toBe(403);
+      expect((res.body as { message: string }).message).toMatch(
+        /no tiene contraseña/,
+      );
+      await http().get(`/events/${event.id}`).expect(200);
+    });
+
+    it('el organizador no puede usar la ruta de NeoPass', async () => {
+      const { organizer, event } = await eventWithSale();
+
+      await takeDown(organizer, event.id, { password: 'x' }).expect(403);
+      await http().get(`/events/${event.id}`).expect(200);
     });
   });
 });
