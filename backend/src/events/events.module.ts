@@ -32,6 +32,6 @@ import { SearchIndexingModule } from '../search-indexing/search-indexing.module'
     EventAccessService,
     EventAccessRepository,
   ],
-  exports: [EventAccessService],
+  exports: [EventAccessService, EventsService],
 })
 export class EventsModule {}

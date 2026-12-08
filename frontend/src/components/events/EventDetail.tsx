@@ -1,12 +1,14 @@
 'use client';
 
 import { useEffect, useRef, useState, Suspense } from 'react';
+import Link from 'next/link';
 import { useParams, useRouter, useSearchParams } from 'next/navigation';
-import { CreditCard, ArrowLeft, Minus, Plus } from 'lucide-react';
+import { CreditCard, ArrowLeft, ArrowRight, Minus, Plus } from 'lucide-react';
 import toast from '@/utils/toast';
 import CustomSelect from '@/components/CustomSelect';
 import VenueMap from '@/components/events/VenueMap';
-import DeleteEventModal from '@/components/events/DeleteEventModal';
+import { adminPanelUrl } from '@/utils/admin-panel';
+import { isAdmin } from '@/utils/roles';
 import { Turnstile, type TurnstileInstance } from '@marsidev/react-turnstile';
 import { TURNSTILE_OPTIONS } from '@/utils/captcha';
 import { apiFetch } from '@/utils/api';
@@ -27,10 +29,7 @@ import {
   calculateCheckoutTotals,
   updateCart,
 } from '@/utils/checkout';
-import type {
-  PublicEvent,
-  TicketAvailability,
-} from '@/utils/event-metadata';
+import type { PublicEvent, TicketAvailability } from '@/utils/event-metadata';
 
 // Al lado del precio nunca va cuántas quedan: solo si son las últimas o si
 // se agotaron.
@@ -76,7 +75,6 @@ function EventContent({ initialEvent }: Props) {
   );
   const [captchaToken, setCaptchaToken] = useState<string>('');
   const turnstileRef = useRef<TurnstileInstance>(null);
-  const [takingDown, setTakingDown] = useState(false);
   const [flyerRatio, setFlyerRatio] = useState<number | null>(null);
   const flyerRef = useRef<HTMLImageElement>(null);
 
@@ -231,31 +229,18 @@ function EventContent({ initialEvent }: Props) {
         <ArrowLeft className="w-5 h-5 group-hover:-translate-x-1 transition-transform" />
         <span className="font-medium text-sm md:text-base">Volver</span>
       </button>
-      {user?.role === 'ADMIN' && (
-        <>
-          <div className="mb-6 flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-red-500/5 border border-red-500/20 rounded-2xl p-4">
-            <p className="text-sm text-neutral-300">
-              Sos ADMIN de NeoPass: podés sacar este evento de la vista pública.
-            </p>
-            <button
-              type="button"
-              onClick={() => setTakingDown(true)}
-              className="shrink-0 bg-red-600 hover:bg-red-500 text-white px-4 py-2 rounded-xl text-sm font-semibold transition-colors"
-            >
-              Dar de baja
-            </button>
-          </div>
-          <DeleteEventModal
-            event={event}
-            open={takingDown}
-            onClose={() => setTakingDown(false)}
-            onDeleted={() => {
-              toast.success('Evento dado de baja');
-              router.push('/eventos');
-            }}
-            asOrganizer={null}
-          />
-        </>
+      {/* Solo un acceso: las acciones sobre el evento están en Administración,
+          lejos de la compra para que no se toquen por error. */}
+      {isAdmin(user) && (
+        <Link
+          href={adminPanelUrl('eventos', event.title)}
+          className="mb-6 flex items-center justify-between gap-3 bg-white/[0.03] border border-white/10 hover:bg-white/[0.06] rounded-2xl p-4 text-sm text-neutral-300 transition-colors"
+        >
+          Sos ADMIN de NeoPass: este evento se gestiona desde Administración.
+          <span className="shrink-0 inline-flex items-center gap-1 text-white font-medium">
+            Ver en Administración <ArrowRight className="w-4 h-4" />
+          </span>
+        </Link>
       )}
       <article className="bg-black/40 border border-white/10 rounded-2xl overflow-hidden">
         {/* El flyer entero y con su brillo. Mientras carga reserva el lugar
@@ -310,8 +295,8 @@ function EventContent({ initialEvent }: Props) {
                 <dd className="mt-1 text-white">
                   {formatWeekdayDateTime(event.startDate, EVENT_TIME_ZONE)} hs
                   <span className="block text-neutral-400">
-                    hasta el {formatWeekdayDateTime(event.endDate, EVENT_TIME_ZONE)}{' '}
-                    hs
+                    hasta el{' '}
+                    {formatWeekdayDateTime(event.endDate, EVENT_TIME_ZONE)} hs
                   </span>
                 </dd>
               </div>
@@ -415,7 +400,11 @@ function EventContent({ initialEvent }: Props) {
                                   type="button"
                                   aria-label={`Quitar una ${ticket.name}`}
                                   onClick={() =>
-                                    handleQuantityChange(ticket.id, -1, maxPerOrder)
+                                    handleQuantityChange(
+                                      ticket.id,
+                                      -1,
+                                      maxPerOrder,
+                                    )
                                   }
                                   className="w-8 h-8 flex items-center justify-center text-white hover:bg-white/10 rounded-md transition-colors disabled:opacity-35 disabled:hover:bg-transparent"
                                   disabled={qty <= 0}
@@ -432,7 +421,11 @@ function EventContent({ initialEvent }: Props) {
                                   type="button"
                                   aria-label={`Sumar una ${ticket.name}`}
                                   onClick={() =>
-                                    handleQuantityChange(ticket.id, 1, maxPerOrder)
+                                    handleQuantityChange(
+                                      ticket.id,
+                                      1,
+                                      maxPerOrder,
+                                    )
                                   }
                                   className="w-8 h-8 flex items-center justify-center text-white hover:bg-white/10 rounded-md transition-colors disabled:opacity-35 disabled:hover:bg-transparent"
                                   disabled={
@@ -460,7 +453,10 @@ function EventContent({ initialEvent }: Props) {
                       ) : (
                         <p className="text-sm text-neutral-400 text-right">
                           Próximamente · desde{' '}
-                          {formatShortDateTime(batch.publishAt, EVENT_TIME_ZONE)}{' '}
+                          {formatShortDateTime(
+                            batch.publishAt,
+                            EVENT_TIME_ZONE,
+                          )}{' '}
                           hs
                         </p>
                       )}

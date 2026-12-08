@@ -19,7 +19,6 @@ import { Roles } from '../auth/roles.decorator';
 import { CreateEventDto } from './dto/create-event.dto';
 import { UpdateEventDto } from './dto/update-event.dto';
 import { DeleteEventDto } from './dto/delete-event.dto';
-import { UserRole } from '@prisma/client';
 import { UpdateBatchesDto } from './dto/update-batches.dto';
 import { BatchSaleActionDto } from './dto/batch-sale-action.dto';
 import { RegisterPromoterPaymentDto } from './dto/register-promoter-payment.dto';
@@ -190,15 +189,16 @@ export class EventsController {
     return this.eventsService.update(id, userId, body);
   }
 
-  // The organizer deletes their event; a NeoPass admin takes down any event.
+  // The organizer deletes their event. NeoPass takes one down from its admin
+  // panel (POST /admin/events/:id/take-down), with the admin's password.
   @UseGuards(JwtAuthGuard)
   @Delete(':id')
   remove(
     @Param('id', ParseIdPipe) id: string,
     @Body() body: DeleteEventDto,
-    @CurrentUser() user: { userId: string; role: UserRole },
+    @CurrentUser('userId') userId: string,
   ) {
-    return this.eventsService.remove(id, user, body.contactEmail);
+    return this.eventsService.remove(id, userId, body.contactEmail);
   }
 
   @UseGuards(JwtAuthGuard)

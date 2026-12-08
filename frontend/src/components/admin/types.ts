@@ -56,6 +56,8 @@ export interface AdminTicket {
   // La cuenta dueña o, en un QR free, el correo al que se mandó (sin nombre
   // si el organizador no lo puso).
   owner: { name: string | null; email: string } | null;
+  // Si el dueño tiene cuenta: un QR free mandado a un correo sin cuenta no.
+  ownerHasAccount: boolean;
   // Solo si la compró otra persona y se la transfirió.
   buyer: AdminPerson | null;
   origin:
@@ -66,6 +68,34 @@ export interface AdminTicket {
         total: number;
         promoterName: string | null;
       }
-    | { type: 'FREE'; sentBy: string; validUntil: string | null }
+    | {
+        type: 'FREE';
+        sentBy: string;
+        validUntil: string | null;
+        cancelledByOrganizer: boolean;
+      }
     | null;
+  // Solo si la anuló NeoPass desde Administración.
+  cancelledByNeoPass: { at: string; reason: string } | null;
+}
+
+// Una cuenta como la ve el panel ADMIN (GET /admin/users). Nunca trae la
+// contraseña, el token de Mercado Pago ni la cuenta de Google: solo si tiene.
+export interface AdminUser {
+  id: string;
+  name: string;
+  email: string;
+  avatarUrl: string | null;
+  role: 'ADMIN' | 'ORGANIZER' | 'CUSTOMER';
+  createdAt: string;
+  emailVerified: boolean;
+  hasPassword: boolean;
+  hasGoogle: boolean;
+  hasLinkedMp: boolean;
+  // Solo organizadores.
+  companyName: string | null;
+  phone: string | null;
+  eventCount: number;
+  ticketCount: number;
+  suspension: { at: string; reason: string } | null;
 }

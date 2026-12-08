@@ -24,7 +24,8 @@ export class JwtStrategy extends PassportStrategy(Strategy) {
     const user = await this.prisma.user.findUnique({
       where: { id: payload.sub },
     });
-    if (!user) {
+    // A suspended account loses its open sessions on its next request.
+    if (!user || user.suspendedAt) {
       throw new UnauthorizedException();
     }
     // A password change or reset closes the sessions opened before it. `iat`
