@@ -9,6 +9,7 @@ import { ConfigService } from '@nestjs/config';
 import { JwtService } from '@nestjs/jwt';
 import { UserRepository } from './repositories/user.repository';
 import { MailService } from '../mail/mail.service';
+import { SUPPORT_EMAIL } from '../mail/mail-addresses';
 import * as bcrypt from 'bcrypt';
 import { hasUsableMercadoPagoToken } from '../payments/mercadopago-token';
 import * as crypto from 'crypto';
@@ -64,17 +65,22 @@ export class AuthService {
     });
   }
 
-  // The session and the same profile as GET /auth/me.
+  // The session and the same profile as GET /auth/me. Every way in (password,
+  // Google, registering) gets its session here, so a suspended account gets
+  // none.
   async login(user: Pick<User, 'id' | 'email' | 'role'>) {
-    return {
-      access_token: this.signToken(user),
-      user: await this.getProfile(user.id),
-    };
+    const profile = await this.getProfile(user.id);
+    return { access_token: this.signToken(user), user: profile };
   }
 
   async getProfile(userId: string) {
     const user = await this.userRepository.findProfile(userId);
     if (!user) throw new UnauthorizedException();
+    if (user.suspendedAt) {
+      throw new ForbiddenException(
+        `Tu cuenta está suspendida. Si creés que es un error, escribinos a ${SUPPORT_EMAIL}.`,
+      );
+    }
 
     const hasBeenRpp = await this.userRepository.checkHasBeenRpp(user.id);
     const isCurrentlyScanner =

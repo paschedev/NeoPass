@@ -353,16 +353,16 @@ describe('Panel ADMIN: cargo de servicio por evento', () => {
       const byOrganizer = await createOrganizerWithEvent(t.prisma);
       const byNeoPass = await createOrganizerWithEvent(t.prisma);
       const untouched = await createOrganizerWithEvent(t.prisma);
-      for (const [user, eventId] of [
-        [byOrganizer.organizer, byOrganizer.event.id],
-        [admin, byNeoPass.event.id],
-      ] as const) {
-        await http()
-          .delete(`/events/${eventId}`)
-          .set('Authorization', authHeader(t.app, user))
-          .send({})
-          .expect(200);
-      }
+      await http()
+        .delete(`/events/${byOrganizer.event.id}`)
+        .set('Authorization', authHeader(t.app, byOrganizer.organizer))
+        .send({})
+        .expect(200);
+      // Dar de baja con la contraseña se prueba en event-deletion.
+      await t.prisma.event.update({
+        where: { id: byNeoPass.event.id },
+        data: { deletedAt: new Date(), deletedById: admin.id },
+      });
 
       const items = (
         (await listEvents(admin).expect(200)).body as AdminEventsPage

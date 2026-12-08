@@ -1,5 +1,6 @@
 import { BadRequestException, Injectable } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
+import { SUPPORT_EMAIL } from '../mail/mail-addresses';
 import { ListNotificationsQueryDto } from './dto/list-notifications-query.dto';
 import {
   AddingNotice,
@@ -16,6 +17,14 @@ import {
   promoterSalesNotice,
   purchaseNotice,
 } from './sale-notices';
+
+export type AdminTicketNotice = {
+  code: string;
+  ownerId: string | null;
+  typeName: string;
+  purchased: boolean;
+  event: { id: string; title: string; organizerId: string };
+};
 
 @Injectable()
 export class NotificationsService {
@@ -152,6 +161,60 @@ export class NotificationsService {
         'Tu evento volvió a estar como antes de que lo eliminaran. Si todavía no terminó, se pueden comprar entradas de nuevo.',
       eventId: event.id,
       actionUrl: `/panel/eventos/${event.id}`,
+    });
+  }
+
+  // NeoPass annulled or reactivated a ticket from its admin panel: its owner,
+  // if it is in an account, and the event's organizer hear about it, never
+  // the reason. Refunding a purchase is up to the organizer.
+  async notifyTicketCancellation(
+    ticket: AdminTicketNotice,
+    change: 'CANCELLED' | 'REACTIVATED',
+  ) {
+    const { code, ownerId, typeName, purchased, event } = ticket;
+    const cancelled = change === 'CANCELLED';
+    if (ownerId) {
+      await this.notificationsRepository.create({
+        userId: ownerId,
+        type: 'SYSTEM',
+        title: cancelled
+          ? 'NeoPass anuló tu entrada'
+          : 'Tu entrada volvió a valer',
+        message: cancelled
+          ? `Tu entrada ${code} para ${event.title} ya no sirve para entrar. Si creés que es un error, escribinos a ${SUPPORT_EMAIL}.`
+          : `Tu entrada ${code} para ${event.title} vuelve a servir para entrar. La tenés en Mis entradas.`,
+        eventId: event.id,
+        actionUrl: '/panel/tickets',
+      });
+    }
+    const what = purchased ? 'La entrada' : 'El QR free';
+    await this.notificationsRepository.create({
+      userId: event.organizerId,
+      type: 'EVENT_UPDATE',
+      title: cancelled
+        ? `NeoPass anuló una entrada de ${event.title}`
+        : `NeoPass reactivó una entrada de ${event.title}`,
+      message: cancelled
+        ? `${what} ${code} (${typeName}) ya no sirve para entrar.${purchased ? ' Si corresponde devolver el pago, lo hacés desde Mercado Pago.' : ''}`
+        : `${what} ${code} (${typeName}) vuelve a servir para entrar.`,
+      eventId: event.id,
+      actionUrl: `/panel/eventos/${event.id}`,
+    });
+  }
+
+  // NeoPass gave a ticket a new QR: the owner learns why the old one stopped
+  // working.
+  async notifyTicketQrChanged(
+    ownerId: string,
+    event: { id: string; title: string },
+  ) {
+    await this.notificationsRepository.create({
+      userId: ownerId,
+      type: 'SYSTEM',
+      title: 'Tu entrada tiene un QR nuevo',
+      message: `El QR anterior de tu entrada para ${event.title} ya no sirve. Usá el nuevo: lo tenés en Mis entradas y en tu correo.`,
+      eventId: event.id,
+      actionUrl: '/panel/tickets',
     });
   }
 
