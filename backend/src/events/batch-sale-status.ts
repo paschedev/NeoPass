@@ -11,7 +11,17 @@ type SaleWindow = {
   publishAt: Date | null;
   closeAt: Date | null;
 };
-type TicketStock = { stock: number; sold: number; reserved: number };
+type TicketStock = {
+  stock: number;
+  sold: number;
+  reserved: number;
+  removedFromSaleAt?: Date | null;
+};
+
+// A ticket type taken off sale stays in its batch (its tickets point to it)
+// but never sells again.
+export const isOnSale = (ticketType: { removedFromSaleAt?: Date | null }) =>
+  !ticketType.removedFromSaleAt;
 
 // Whether a batch can sell right now by its visibility and dates: it sells from
 // publishAt (or right away) until closeAt (or the end of the event). Always
@@ -33,8 +43,12 @@ export function getBatchSaleStatus(
   now: Date,
 ): BatchSaleStatus {
   const window = getSaleWindowStatus(batch, eventEndDate, now);
-  if (window !== 'OPEN') return window;
-  const hasAvailable = batch.ticketTypes.some(
+  if (window === 'HIDDEN' || window === 'ENDED') return window;
+  // With every ticket type taken off sale, nothing of the batch sells again.
+  const onSale = batch.ticketTypes.filter(isOnSale);
+  if (batch.ticketTypes.length > 0 && onSale.length === 0) return 'ENDED';
+  if (window === 'UPCOMING') return window;
+  const hasAvailable = onSale.some(
     ({ stock, sold, reserved }) => stock - sold - reserved > 0,
   );
   return hasAvailable ? 'ON_SALE' : 'SOLD_OUT';

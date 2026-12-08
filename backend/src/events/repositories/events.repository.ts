@@ -100,6 +100,7 @@ export class EventsRepository {
                 stock: true,
                 sold: true,
                 reserved: true,
+                removedFromSaleAt: true,
               },
             },
           },
@@ -247,6 +248,27 @@ export class EventsRepository {
       });
       await tx.eventActivity.create({ data: activity });
       return batch;
+    });
+  }
+
+  // Takes a ticket type of the event off sale with its history entry, or
+  // returns null when it was already off sale (a concurrent request won).
+  async removeTicketTypeFromSale(
+    eventId: string,
+    ticketTypeId: string,
+    activity: ActivityEntry,
+  ) {
+    return this.prisma.$transaction(async (tx) => {
+      const { count } = await tx.ticketType.updateMany({
+        where: { id: ticketTypeId, eventId, removedFromSaleAt: null },
+        data: { removedFromSaleAt: new Date() },
+      });
+      if (count === 0) return null;
+      await tx.eventActivity.create({ data: activity });
+      return tx.ticketType.findUniqueOrThrow({
+        where: { id: ticketTypeId },
+        select: { id: true, removedFromSaleAt: true },
+      });
     });
   }
 

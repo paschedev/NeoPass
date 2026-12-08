@@ -19,7 +19,8 @@ import {
 } from '@/utils/batches';
 import type { EventFormInput } from '@/utils/event-form';
 import { toDateTimeLocalInput } from '@/utils/format';
-import BatchSaleActions from './BatchSaleActions';
+import BatchSaleActions, { type PendingSale } from './BatchSaleActions';
+import RemoveFromSaleDialog from './RemoveFromSaleDialog';
 import SaleWindowField from './SaleWindowField';
 import TicketTypeRow from './TicketTypeRow';
 
@@ -55,6 +56,9 @@ export default function BatchCard({
   } = useFormContext<EventFormInput>();
   // Fin de venta guardado en el servidor: cambia al finalizar o reabrir la venta.
   const [storedCloseAt, setStoredCloseAt] = useState(savedCloseAt);
+  const [pendingSale, setPendingSale] = useState<PendingSale | null>(null);
+  // La entrada que se está por quitar de la venta.
+  const [removingIndex, setRemovingIndex] = useState<number | null>(null);
   const { fields, append, remove } = useFieldArray({
     control,
     name: `batches.${index}.ticketTypes`,
@@ -85,24 +89,37 @@ export default function BatchCard({
       stock: '100',
     });
 
+  // Una entrada guardada se quita de la venta si ya tiene ventas o el evento
+  // está en curso; si no, se borra del formulario.
+  const canRemoveFromSale = (ticketIndex: number) =>
+    Boolean(eventId && batch.ticketTypes[ticketIndex].id);
+
   const removeTicketType = (ticketIndex: number) => {
-    if (hasTicketsTaken(batch.ticketTypes[ticketIndex])) {
-      toast.error(
-        'No podés eliminar una entrada con ventas. Bajá su stock a lo ya vendido.',
-      );
+    const ticket = batch.ticketTypes[ticketIndex];
+    if (locked || hasTicketsTaken(ticket)) {
+      if (canRemoveFromSale(ticketIndex)) setRemovingIndex(ticketIndex);
+      else toast.error('No podés eliminar una entrada con ventas.');
       return;
     }
     remove(ticketIndex);
   };
 
   const removeBatch = () => {
-    if (batch.ticketTypes.some(hasTicketsTaken)) {
-      toast.error(
-        'No podés eliminar una tanda que ya tiene ventas. Ocultala o finalizá su venta.',
-      );
+    if (!batch.ticketTypes.some(hasTicketsTaken)) {
+      onRemove();
       return;
     }
-    onRemove();
+    const saleEnded =
+      storedCloseAt != null && new Date(storedCloseAt) <= new Date();
+    if (batch.id && eventId && !saleEnded) {
+      setPendingSale({ action: 'END', fromDelete: true });
+      return;
+    }
+    toast.error(
+      saleEnded
+        ? 'Esta tanda tiene ventas y no se puede borrar. Su venta ya está finalizada.'
+        : 'No podés eliminar una tanda que ya tiene ventas. Ocultala o finalizá su venta.',
+    );
   };
 
   return (
@@ -196,8 +213,12 @@ export default function BatchCard({
             <Trash2 className="w-4 h-4" />
           </button>
         </div>
+      </fieldset>
 
-        <div className="bg-white/5 border border-white/5 rounded-xl p-4">
+      {/* Las entradas quedan fuera del bloqueo: con el evento en curso sus
+          campos no se editan, pero el tachito sigue quitándolas de la venta. */}
+      <div className="bg-white/5 border border-white/5 rounded-xl p-4">
+        <fieldset disabled={locked} className="min-w-0 disabled:opacity-60">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-4">
             <h3 className="text-sm font-bold text-white flex items-center gap-2">
               <Ticket className="w-4 h-4 text-neutral-400" /> Tipos de Entradas
@@ -227,32 +248,45 @@ export default function BatchCard({
               </button>
             </div>
           </div>
+        </fieldset>
 
-          {fields.length === 0 ? (
-            <p className="text-neutral-500 text-sm text-center py-4">
-              Agregá entradas a esta tanda
-            </p>
-          ) : (
-            <div className="space-y-2">
-              {fields.map((ticket, ticketIndex) => (
-                <TicketTypeRow
-                  key={ticket.fieldKey}
-                  batchIndex={index}
-                  index={ticketIndex}
-                  sold={ticket.sold}
-                  onRemove={() => removeTicketType(ticketIndex)}
-                />
-              ))}
-            </div>
-          )}
-        </div>
-      </fieldset>
+        {fields.length === 0 ? (
+          <p className="text-neutral-500 text-sm text-center py-4">
+            Agregá entradas a esta tanda
+          </p>
+        ) : (
+          <div className="space-y-2">
+            {fields.map((ticket, ticketIndex) => (
+              <TicketTypeRow
+                key={ticket.fieldKey}
+                batchIndex={index}
+                index={ticketIndex}
+                sold={ticket.sold}
+                locked={locked}
+                canRemove={!locked || canRemoveFromSale(ticketIndex)}
+                onRemove={() => removeTicketType(ticketIndex)}
+              />
+            ))}
+          </div>
+        )}
+      </div>
+
+      {eventId && (
+        <RemoveFromSaleDialog
+          eventId={eventId}
+          batchIndex={index}
+          index={removingIndex}
+          onClose={() => setRemovingIndex(null)}
+        />
+      )}
 
       {batch.id && eventId && (
         <BatchSaleActions
           eventId={eventId}
           batchIndex={index}
           eventInProgress={locked}
+          pending={pendingSale}
+          onPendingChange={setPendingSale}
           onApplied={({ closeAt }) => setStoredCloseAt(closeAt)}
         />
       )}

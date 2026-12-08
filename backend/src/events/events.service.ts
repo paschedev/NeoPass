@@ -25,7 +25,7 @@ import {
   EventChanges,
 } from '../notifications/event-change-notices';
 import { buildRevenueChart, CHART_DAYS } from './revenue-chart';
-import { getBatchSaleStatus } from './batch-sale-status';
+import { getBatchSaleStatus, isOnSale } from './batch-sale-status';
 import { publicAvailability } from './ticket-availability';
 import { getEventPhase } from './event-phase';
 import { buildEventSales } from './event-sales';
@@ -192,6 +192,8 @@ const ALREADY_APPLIED_MESSAGE: Record<BatchSaleAction, string> = {
   SHOW: 'La tanda ya está visible',
 };
 
+const TICKET_TYPE_OFF_SALE_MESSAGE = 'Esa entrada ya no está a la venta';
+
 const BATCH_SALE_SUMMARY: Record<BatchSaleAction, (name: string) => string> = {
   END: (name) => `Finalizó la venta de "${name}".`,
   REOPEN: (name) => `Reabrió la venta de "${name}".`,
@@ -265,8 +267,44 @@ const withoutSales = (event: TeamEvent) => ({
 
 type ExistingBatch = { id: string; ticketTypes: { id: string }[] };
 type ExistingBatchWithSales = {
-  ticketTypes: { id: string; name: string; sold: number; reserved: number }[];
+  ticketTypes: {
+    id: string;
+    name: string;
+    price: Prisma.Decimal;
+    stock: number;
+    sold: number;
+    reserved: number;
+    removedFromSaleAt: Date | null;
+  }[];
 };
+
+// A ticket type taken off sale stays as a record of what it sold: it is sent
+// back as it is, or it is not sent at all (and then it is deleted, which the
+// orders pointing to it may still forbid).
+function assertRemovedTypesUnchanged(
+  existing: ExistingBatchWithSales[],
+  incoming: BatchDto[],
+) {
+  const removed = new Map(
+    existing
+      .flatMap((batch) => batch.ticketTypes)
+      .filter((ticketType) => !isOnSale(ticketType))
+      .map((ticketType) => [ticketType.id, ticketType]),
+  );
+  for (const ticketType of incoming.flatMap((batch) => batch.ticketTypes)) {
+    const before = ticketType.id ? removed.get(ticketType.id) : undefined;
+    if (
+      before &&
+      (ticketType.name !== before.name ||
+        ticketType.stock !== before.stock ||
+        !before.price.equals(ticketType.price))
+    ) {
+      throw new ConflictException(
+        `"${before.name}" ya no está a la venta: no se puede editar`,
+      );
+    }
+  }
+}
 
 type BatchWindow = {
   id?: string;
@@ -385,9 +423,10 @@ export class EventsService {
       await this.promoterClicks.register(event.id, rppId, visitorIp);
     }
 
-    // Buyers see upcoming, on sale and sold out batches. Instead of the stock
-    // counters, each ticket type says whether it is running out and how many
-    // tickets fit in one order: never how many are left.
+    // Buyers see upcoming, on sale and sold out batches, without the ticket
+    // types taken off sale. Instead of the stock counters, each ticket type
+    // says whether it is running out and how many tickets fit in one order:
+    // never how many are left.
     const now = new Date();
     const ticketBatches = event.ticketBatches
       .map(({ isVisible, ticketTypes, ...batch }) => ({
@@ -397,12 +436,20 @@ export class EventsService {
           event.endDate,
           now,
         ),
-        ticketTypes: ticketTypes.map(
-          ({ stock, sold, reserved, ...ticketType }) => ({
-            ...ticketType,
-            ...publicAvailability({ stock, sold, reserved }),
-          }),
-        ),
+        ticketTypes: ticketTypes
+          .filter(isOnSale)
+          .map(
+            ({
+              stock,
+              sold,
+              reserved,
+              removedFromSaleAt: _removedFromSaleAt,
+              ...ticketType
+            }) => ({
+              ...ticketType,
+              ...publicAvailability({ stock, sold, reserved }),
+            }),
+          ),
       }))
       .filter(
         ({ saleStatus }) => saleStatus !== 'HIDDEN' && saleStatus !== 'ENDED',
@@ -754,12 +801,48 @@ export class EventsService {
     return updated;
   }
 
+  // Takes one ticket type off sale for good, before or while the event runs:
+  // buyers stop seeing it and can't buy it, while its tickets stay valid and
+  // it can still go out as a free ticket. The time is the server's.
+  async removeTicketTypeFromSale(
+    eventId: string,
+    userId: string,
+    ticketTypeId: string,
+  ) {
+    const { event } = await this.findForTeam(eventId, userId, 'MANAGE_BATCHES');
+    assertEditable(event, new Date());
+    const ticketType = event.ticketTypes.find(({ id }) => id === ticketTypeId);
+    if (!ticketType) throw new NotFoundException('Entrada no encontrada');
+    if (!isOnSale(ticketType)) {
+      throw new ConflictException(TICKET_TYPE_OFF_SALE_MESSAGE);
+    }
+    const batch = event.ticketBatches.find(
+      ({ id }) => id === ticketType.batchId,
+    );
+    const updated = await this.eventsRepository.removeTicketTypeFromSale(
+      eventId,
+      ticketTypeId,
+      {
+        eventId,
+        actorId: userId,
+        type: 'BATCH_SALE_CHANGED',
+        summary: batch
+          ? `Quitó "${ticketType.name}" de la venta en "${batch.name}".`
+          : `Quitó "${ticketType.name}" de la venta.`,
+      },
+    );
+    if (!updated) throw new ConflictException(TICKET_TYPE_OFF_SALE_MESSAGE);
+    await this.searchIndexing.eventChanged(eventId, [event.status]);
+    return updated;
+  }
+
   // Sold and reserved tickets keep their place in the stock, and a ticket type
   // with orders or tickets can't be deleted: they still point to it.
   private async assertBatchChangesAllowed(
     existing: ExistingBatchWithSales[],
     incoming: BatchDto[],
   ) {
+    assertRemovedTypesUnchanged(existing, incoming);
     const incomingStock = new Map<string, number>();
     for (const batch of incoming) {
       for (const ticketType of batch.ticketTypes) {
@@ -787,7 +870,7 @@ export class EventsService {
     if (inUse.length > 0) {
       const names = inUse.map((ticketType) => `"${ticketType.name}"`);
       throw new ConflictException(
-        `No se pueden borrar entradas que ya tienen órdenes (${names.join(', ')}). Podés ocultar o finalizar su tanda.`,
+        `No se pueden borrar entradas que ya tienen órdenes (${names.join(', ')}). Podés quitarlas de la venta o finalizar su tanda.`,
       );
     }
   }
