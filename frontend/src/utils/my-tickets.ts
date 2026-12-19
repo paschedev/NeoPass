@@ -1,7 +1,13 @@
 import { isVoidTicket, type MyTicket } from '@/components/tickets/types';
 import { getEventPhase } from './event-edit';
 
-export type TicketBadge = 'VALID' | 'EXPIRED' | 'USED' | 'VOID' | 'DELETED';
+export type TicketBadge =
+  | 'VALID'
+  | 'EXPIRED'
+  | 'USED'
+  | 'VOID'
+  | 'WITHDRAWN'
+  | 'DELETED';
 
 // Vigente: no está anulada y su evento todavía no terminó (por fecha o por
 // estado). Una entrada usada sigue vigente mientras el evento está en curso, y
@@ -39,6 +45,7 @@ export function lockedTicketsTitle(count: number) {
 
 // Una entrada sin usar de un evento que ya terminó deja de ser válida.
 export function ticketBadge(ticket: MyTicket, now: Date): TicketBadge {
+  if (ticket.withdrawal) return 'WITHDRAWN';
   if (isVoidTicket(ticket.status)) return 'VOID';
   if (ticket.ticketType.event.deletion) return 'DELETED';
   if (ticket.status === 'USED') return 'USED';

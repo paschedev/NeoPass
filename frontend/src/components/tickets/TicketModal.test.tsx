@@ -15,6 +15,8 @@ const TICKET: MyTicket = {
   status: 'VALID',
   qrCode: 'abcd1234-qr',
   freeTicket: null,
+  withdrawable: null,
+  withdrawal: null,
   ticketType: {
     name: 'General',
     event: {
@@ -46,6 +48,7 @@ const deletedEvent = (byNeoPass: boolean) => ({
 const renderModal = (
   ticket: MyTicket = TICKET,
   onTransfer = vi.fn().mockResolvedValue(true),
+  onWithdraw = vi.fn(),
 ) => {
   render(
     <TicketModal
@@ -53,6 +56,7 @@ const renderModal = (
       onClose={() => {}}
       onTransfer={onTransfer}
       transferring={false}
+      onWithdraw={onWithdraw}
     />,
   );
   return onTransfer;
@@ -200,6 +204,70 @@ describe('TicketModal', () => {
       expect(
         screen.queryByText(/no se puede transferir/),
       ).not.toBeInTheDocument();
+    });
+  });
+
+  describe('arrepentimiento', () => {
+    const OFFER = {
+      totalAmount: 3450,
+      tickets: ['3 × General'],
+      until: '2099-10-09T22:59:00.000Z',
+    };
+
+    it('si el servidor lo ofrece, el botón pide el arrepentimiento de esa compra', () => {
+      const onWithdraw = vi.fn();
+      renderModal({ ...TICKET, withdrawable: OFFER }, vi.fn(), onWithdraw);
+
+      fireEvent.click(
+        screen.getByRole('button', { name: 'Arrepentirme de la compra' }),
+      );
+
+      expect(onWithdraw).toHaveBeenCalledWith(
+        expect.objectContaining({ id: 'ticket-0001' }),
+      );
+    });
+
+    it('si el servidor no lo ofrece, no hay botón', () => {
+      renderModal();
+
+      expect(
+        screen.queryByRole('button', { name: /Arrepentirme/ }),
+      ).not.toBeInTheDocument();
+    });
+
+    it('pedido, muestra el código y que el organizador devuelve el total, sin QR ni transferencia', () => {
+      renderModal({
+        ...TICKET,
+        status: 'REFUNDED',
+        withdrawal: { code: 'ARR-7K2M9Q', refunded: false },
+      });
+
+      expect(screen.getByText('Arrepentimiento pedido')).toBeInTheDocument();
+      expect(screen.getByText('ARR-7K2M9Q')).toBeInTheDocument();
+      expect(
+        screen.getByText(
+          /te devuelve el total por Mercado Pago dentro de los 5 días/,
+        ),
+      ).toBeInTheDocument();
+      expect(screen.queryByText(/Entrada anulada/)).not.toBeInTheDocument();
+      expect(screen.queryByText('Tocá para revelar')).not.toBeInTheDocument();
+      expect(
+        screen.queryByRole('button', { name: /Transferir/ }),
+      ).not.toBeInTheDocument();
+    });
+
+    it('con la devolución registrada por Mercado Pago, lo dice', () => {
+      renderModal({
+        ...TICKET,
+        status: 'REFUNDED',
+        withdrawal: { code: 'ARR-7K2M9Q', refunded: true },
+      });
+
+      expect(
+        screen.getByText(
+          'Mercado Pago ya registró la devolución del total que pagaste.',
+        ),
+      ).toBeInTheDocument();
     });
   });
 

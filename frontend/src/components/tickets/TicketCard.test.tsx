@@ -8,6 +8,8 @@ const TICKET: MyTicket = {
   status: 'VALID',
   qrCode: 'abcd1234-qr',
   freeTicket: null,
+  withdrawable: null,
+  withdrawal: null,
   ticketType: {
     name: 'General',
     event: {
@@ -41,7 +43,10 @@ describe('TicketCard', () => {
   it('una entrada válida de un evento que ya terminó se muestra como VENCIDA', () => {
     render(
       <TicketCard
-        ticket={{ ...TICKET, ticketType: { name: 'General', event: ENDED_EVENT } }}
+        ticket={{
+          ...TICKET,
+          ticketType: { name: 'General', event: ENDED_EVENT },
+        }}
         onOpen={() => {}}
       />,
     );
@@ -71,6 +76,22 @@ describe('TicketCard', () => {
     );
 
     expect(screen.getByText('EVENTO ELIMINADO')).toBeInTheDocument();
+  });
+
+  it('una entrada de una compra arrepentida se muestra como ARREPENTIMIENTO PEDIDO', () => {
+    render(
+      <TicketCard
+        ticket={{
+          ...TICKET,
+          status: 'REFUNDED',
+          withdrawal: { code: 'ARR-7K2M9Q', refunded: false },
+        }}
+        onOpen={() => {}}
+      />,
+    );
+
+    expect(screen.getByText('ARREPENTIMIENTO PEDIDO')).toBeInTheDocument();
+    expect(screen.queryByText('ANULADA')).not.toBeInTheDocument();
   });
 
   it('muestra cuándo empieza y cuándo termina el evento', () => {

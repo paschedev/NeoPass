@@ -14,12 +14,13 @@ export const CURRENT_LEGAL_VERSIONS: Record<LegalDocument, number> = {
 };
 
 // What a sign-up may send: the version in force and, while a new one goes
-// out, the one before it, so a form loaded before the release still signs up.
-// Each account records the version it was shown, never one it didn't see.
+// out, also the one before it, so a form loaded before the release still
+// signs up. Each account records the version it was shown, never one it
+// didn't see. Once the release is out, only the version in force.
 export const ACCEPTED_LEGAL_VERSIONS: Record<LegalDocument, number[]> = {
-  TERMS: [1, 2],
+  TERMS: [2],
   PRIVACY: [1],
-  ORGANIZER_TERMS: [2, 3],
+  ORGANIZER_TERMS: [3],
 };
 
 export interface AcceptedLegalVersions {

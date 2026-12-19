@@ -67,7 +67,7 @@ export default function EventSalesView({ sales }: { sales: EventSales }) {
         <SummaryCard
           label="Devoluciones"
           value={String(totals.refundedOrders)}
-          detail="Compras devueltas o con contracargo"
+          detail="Compras devueltas, con contracargo o con arrepentimiento"
         />
       </section>
 

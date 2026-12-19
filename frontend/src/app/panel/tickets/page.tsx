@@ -7,6 +7,7 @@ import Anillo from '@/components/brand/Anillo';
 import toast from '@/utils/toast';
 import TicketCard from '@/components/tickets/TicketCard';
 import TicketModal from '@/components/tickets/TicketModal';
+import WithdrawalConfirmModal from '@/components/tickets/WithdrawalConfirmModal';
 import LockedTicketCard from '@/components/tickets/LockedTicketCard';
 import ConfirmEmailModal from '@/components/account/ConfirmEmailModal';
 import type { MyTicket } from '@/components/tickets/types';
@@ -99,17 +100,27 @@ export default function MisEntradasPage() {
   const [transferring, setTransferring] = useState(false);
   const [showHistory, setShowHistory] = useState(false);
   const [confirmingEmail, setConfirmingEmail] = useState(false);
+  // La entrada desde la que se pide el arrepentimiento, mientras se confirma.
+  const [withdrawalTicket, setWithdrawalTicket] = useState<MyTicket | null>(
+    null,
+  );
+  const [withdrawing, setWithdrawing] = useState(false);
 
-  const fetchTickets = async () => {
+  // Devuelve las entradas que trajo, o null si no pudo.
+  const fetchTickets = async (): Promise<MyTicket[] | null> => {
     try {
       const [res, lockedCount] = await Promise.all([
         apiFetch('/tickets/my-tickets'),
         fetchLockedCount(),
       ]);
-      if (res.ok) setTickets(await res.json());
       setLocked(lockedCount);
+      if (!res.ok) return null;
+      const found = (await res.json()) as MyTicket[];
+      setTickets(found);
+      return found;
     } catch (e) {
       console.error(e);
+      return null;
     } finally {
       setLoading(false);
     }
@@ -142,6 +153,45 @@ export default function MisEntradasPage() {
       toast.error('Error de conexión');
     } finally {
       setTransferring(false);
+    }
+  };
+
+  // Un modal por vez: la confirmación reemplaza a la entrada y, al cancelar,
+  // vuelve a ella.
+  const askWithdrawal = (ticket: MyTicket) => {
+    setSelectedTicket(null);
+    setWithdrawalTicket(ticket);
+  };
+
+  const cancelWithdrawal = () => {
+    setSelectedTicket(withdrawalTicket);
+    setWithdrawalTicket(null);
+  };
+
+  // Con o sin éxito, la entrada se vuelve a abrir con lo que dice el
+  // servidor: el código del arrepentimiento, o el pedido que ganó en otra
+  // pestaña.
+  const handleWithdraw = async (ticket: MyTicket) => {
+    setWithdrawing(true);
+    try {
+      const res = await apiFetch(`/tickets/${ticket.id}/withdraw`, {
+        method: 'POST',
+      });
+      const body = await res.json().catch(() => null);
+      if (res.ok) {
+        toast.success(
+          `Listo: anulamos tu compra. Tu código es ${(body as { code: string }).code}.`,
+        );
+      } else {
+        toast.error(getApiErrorMessage(body, 'No pudimos anular la compra'));
+      }
+      const fresh = await fetchTickets();
+      setWithdrawalTicket(null);
+      setSelectedTicket(fresh?.find((found) => found.id === ticket.id) ?? null);
+    } catch {
+      toast.error('Error de conexión');
+    } finally {
+      setWithdrawing(false);
     }
   };
 
@@ -237,6 +287,13 @@ export default function MisEntradasPage() {
         onClose={() => setSelectedTicket(null)}
         onTransfer={handleTransfer}
         transferring={transferring}
+        onWithdraw={askWithdrawal}
+      />
+      <WithdrawalConfirmModal
+        ticket={withdrawalTicket}
+        withdrawing={withdrawing}
+        onCancel={cancelWithdrawal}
+        onConfirm={handleWithdraw}
       />
       <ConfirmEmailModal
         open={confirmingEmail}

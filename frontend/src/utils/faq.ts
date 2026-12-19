@@ -44,7 +44,7 @@ export const FAQ_SECTIONS: FaqSection[] = [
       {
         question: '¿Me puedo arrepentir de la compra?',
         answer:
-          'Sí. Tenés 10 días corridos desde que recibís tus entradas, hasta 24 horas antes del evento. Lo pedís con el botón de arrepentimiento, al pie de la página de inicio, o escribiendo a soporte@neopass.ar. Se devuelve la compra completa, cargo de servicio incluido, si ninguna entrada se transfirió ni se usó.',
+          'Sí. Tenés 10 días corridos desde que recibís tus entradas, hasta 24 horas antes del evento. Lo pedís desde Mis entradas, con el botón "Arrepentirme de la compra". También podés pedirlo con el botón de arrepentimiento al pie de la página de inicio o escribiendo a soporte@neopass.ar. Se devuelve la compra completa, cargo de servicio incluido, si ninguna entrada se transfirió ni se usó.',
       },
     ],
   },

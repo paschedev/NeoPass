@@ -98,7 +98,7 @@ export function ticketSummaryHtml(tickets: TicketForMail[]): string {
 // Art. 1111 of the Civil and Commercial Code: the buyer is told, in a way
 // that stands out, that they can withdraw. Without it the 10 days don't run.
 export const WITHDRAWAL_NOTICE =
-  'Podés arrepentirte de la compra dentro de los 10 días corridos desde que recibiste tus entradas, hasta 24 horas antes del evento, y se te devuelve todo lo que pagaste. Lo pedís con el botón de arrepentimiento, al pie de neopass.ar, o escribiendo a soporte@neopass.ar.';
+  'Podés arrepentirte de la compra dentro de los 10 días corridos desde que recibiste tus entradas, hasta 24 horas antes del evento, y se te devuelve todo lo que pagaste. Lo pedís desde Mis entradas, en neopass.ar, o escribiendo a soporte@neopass.ar.';
 
 // One order has tickets of a single event, so the event comes from the first.
 // `withdrawal` only in the mail of a purchase: whoever received a ticket

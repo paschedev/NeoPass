@@ -380,11 +380,13 @@ export class PaymentsService {
       return;
     }
 
-    const orderId =
+    const refund =
       await this.paymentsRepository.refundPaymentTransaction(paymentId);
-    if (orderId) {
+    if (refund) {
       this.logger.log(
-        `Order ${orderId} cancelled and its tickets voided: payment ${paymentId} is ${payment.status}`,
+        refund.change === 'REVERSED'
+          ? `Order ${refund.orderId} cancelled and its tickets voided: payment ${paymentId} is ${payment.status}`
+          : `Order ${refund.orderId}, withdrawn by its buyer, is refunded: payment ${paymentId} is ${payment.status}`,
       );
       return;
     }
