@@ -41,6 +41,7 @@ type MailJob = [
       venueAddress?: string | null;
       venueCity?: string | null;
     }[];
+    purchase?: boolean;
   },
   { jobId?: string; attempts?: number; priority?: number },
 ];
@@ -307,6 +308,8 @@ describe('Mails', () => {
         expect(name).toBe('send-tickets');
         expect(data.to).toBe(buyer.email);
         expect(data.tickets).toHaveLength(2);
+        // The mail of a purchase tells the buyer they can withdraw.
+        expect(data.purchase).toBe(true);
         expect(options.jobId).toBe(`tickets-${order.id}`);
         expect(options.attempts).toBeGreaterThan(1);
       }
@@ -378,6 +381,8 @@ describe('Mails', () => {
       const [[name, data]] = mailJobs();
       expect(name).toBe('send-tickets');
       expect(data.to).toBe(recipient.email);
+      // Whoever received it didn't buy it: no withdrawal notice.
+      expect(data.purchase).toBeUndefined();
       expect(data.tickets.map((x) => x.qrCode)).toEqual([saved.qrCode]);
       expect(data.tickets[0]).toMatchObject({
         eventStartDate: event.startDate.toISOString(),

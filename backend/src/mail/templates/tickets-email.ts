@@ -95,15 +95,24 @@ export function ticketSummaryHtml(tickets: TicketForMail[]): string {
       </table>`;
 }
 
+// Art. 1111 of the Civil and Commercial Code: the buyer is told, in a way
+// that stands out, that they can withdraw. Without it the 10 days don't run.
+export const WITHDRAWAL_NOTICE =
+  'Podés arrepentirte de la compra dentro de los 10 días corridos desde que recibiste tus entradas, hasta 24 horas antes del evento, y se te devuelve todo lo que pagaste. Lo pedís con el botón de arrepentimiento, al pie de neopass.ar, o escribiendo a soporte@neopass.ar.';
+
 // One order has tickets of a single event, so the event comes from the first.
+// `withdrawal` only in the mail of a purchase: whoever received a ticket
+// didn't buy it.
 export function ticketsEmail({
   name,
   tickets,
   ticketsUrl,
+  withdrawal,
 }: {
   name: string;
   tickets: TicketForMail[];
   ticketsUrl: string;
+  withdrawal?: { termsUrl: string };
 }): { subject: string; html: string; text: string } {
   const single = tickets.length === 1;
   const event = tickets.length > 0 ? tickets[0] : undefined;
@@ -129,7 +138,12 @@ export function ticketsEmail({
       ${eventHtml}
       ${ticketsHtml}
       ${button('Ver mis entradas', ticketsUrl)}
-      <p style="${STYLES.note}">${escapeHtml(warning)}</p>`,
+      <p style="${STYLES.note}">${escapeHtml(warning)}</p>${
+        withdrawal
+          ? `
+      <p style="${STYLES.paragraph}"><strong>${escapeHtml(WITHDRAWAL_NOTICE)}</strong> <a href="${escapeHtml(withdrawal.termsUrl)}" style="${STYLES.link}">Ver las condiciones</a></p>`
+          : ''
+      }`,
   });
 
   const text = [
@@ -146,6 +160,9 @@ export function ticketsEmail({
       : []),
     `También las tenés en Mis entradas:\n${ticketsUrl}`,
     warning,
+    ...(withdrawal
+      ? [`${WITHDRAWAL_NOTICE}\nCondiciones: ${withdrawal.termsUrl}`]
+      : []),
     TEXT_FOOTER,
   ].join('\n\n');
 

@@ -1,6 +1,6 @@
 import type { LegalText } from './legal-text';
 
-// Términos para organizadores de NeoPass, versión 2, generado desde el documento "NeoPass -
+// Términos para organizadores de NeoPass, versión 3, generado desde el documento "NeoPass -
 // Textos legales". Un cambio de fondo es una versión nueva (utils/legal.ts).
 export const ORGANIZER_TERMS_TEXT: LegalText = {
   intro: [
@@ -210,7 +210,7 @@ export const ORGANIZER_TERMS_TEXT: LegalText = {
           items: [
             {
               content: [
-                'El público puede arrepentirse de su compra según la cláusula 9 de los Términos de uso: dentro de los 10 días corridos desde la compra y hasta 48 horas antes del evento.',
+                'El público puede arrepentirse de su compra según la cláusula 9 de los Términos de uso: dentro de los 10 días corridos desde que recibe sus entradas y hasta 24 horas antes del evento.',
               ],
             },
             {

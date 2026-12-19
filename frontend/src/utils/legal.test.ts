@@ -18,16 +18,16 @@ describe('legalDocumentsFor', () => {
 describe('acceptedLegalVersions', () => {
   it('quien compra manda las versiones de los términos y la privacidad', () => {
     expect(acceptedLegalVersions(false)).toEqual({
-      termsVersion: 1,
+      termsVersion: 2,
       privacyVersion: 1,
     });
   });
 
   it('quien organiza manda también la de los términos para organizadores', () => {
     expect(acceptedLegalVersions(true)).toEqual({
-      termsVersion: 1,
+      termsVersion: 2,
       privacyVersion: 1,
-      organizerTermsVersion: 2,
+      organizerTermsVersion: 3,
     });
   });
 });

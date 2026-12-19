@@ -1,11 +1,11 @@
 import {
-  Equals,
+  IsIn,
   IsNotEmpty,
   IsOptional,
   IsString,
   MaxLength,
 } from 'class-validator';
-import { CURRENT_LEGAL_VERSIONS } from '../../legal/legal-documents';
+import { ACCEPTED_LEGAL_VERSIONS } from '../../legal/legal-documents';
 
 const TERMS_MESSAGE =
   'Aceptá la versión vigente de los Términos de uso y la Política de privacidad';
@@ -22,10 +22,10 @@ export class GoogleCredentialDto {
 // box; entering an existing account doesn't need them.
 export class GoogleSignInDto extends GoogleCredentialDto {
   @IsOptional()
-  @Equals(CURRENT_LEGAL_VERSIONS.TERMS, { message: TERMS_MESSAGE })
+  @IsIn(ACCEPTED_LEGAL_VERSIONS.TERMS, { message: TERMS_MESSAGE })
   termsVersion?: number;
 
   @IsOptional()
-  @Equals(CURRENT_LEGAL_VERSIONS.PRIVACY, { message: TERMS_MESSAGE })
+  @IsIn(ACCEPTED_LEGAL_VERSIONS.PRIVACY, { message: TERMS_MESSAGE })
   privacyVersion?: number;
 }

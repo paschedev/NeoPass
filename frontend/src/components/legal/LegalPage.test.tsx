@@ -13,7 +13,7 @@ describe('Textos legales', () => {
     expect(
       screen.getByRole('heading', { level: 1, name: 'Términos de uso' }),
     ).toBeVisible();
-    expect(screen.getByText(VERSION)).toBeVisible();
+    expect(screen.getByText('Versión 2 · vigente desde el 19 de diciembre de 2026')).toBeVisible();
     expect(
       screen.getByRole('heading', { name: '9. Botón de arrepentimiento' }),
     ).toBeVisible();
@@ -22,7 +22,7 @@ describe('Textos legales', () => {
     ).toHaveAttribute('href', '/privacidad');
   });
 
-  it('los Términos para organizadores v2 explican el cargo del 10 % y el reparto de la comisión por mitades', () => {
+  it('los Términos para organizadores v3 explican el cargo del 10 % y el reparto de la comisión por mitades', () => {
     render(<TerminosOrganizadoresPage />);
 
     expect(
@@ -32,7 +32,7 @@ describe('Textos legales', () => {
       }),
     ).toBeVisible();
     expect(
-      screen.getByText('Versión 2 · vigente desde el 17 de noviembre de 2026'),
+      screen.getByText('Versión 3 · vigente desde el 19 de diciembre de 2026'),
     ).toBeVisible();
     expect(
       screen.getByText(/El cargo de servicio es del 10 % sobre el precio/),

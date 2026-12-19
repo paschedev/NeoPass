@@ -6,8 +6,8 @@ export const LEGAL_DOCUMENTS = {
     title: 'Términos de uso',
     article: 'los',
     href: '/terminos',
-    version: 1,
-    since: '28 de octubre de 2026',
+    version: 2,
+    since: '19 de diciembre de 2026',
   },
   PRIVACY: {
     title: 'Política de privacidad',
@@ -20,8 +20,8 @@ export const LEGAL_DOCUMENTS = {
     title: 'Términos para organizadores',
     article: 'los',
     href: '/terminos/organizadores',
-    version: 2,
-    since: '17 de noviembre de 2026',
+    version: 3,
+    since: '19 de diciembre de 2026',
   },
 } as const;
 

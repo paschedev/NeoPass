@@ -528,6 +528,21 @@ function EventContent({ initialEvent }: Props) {
                   </>
                 )}
               </button>
+
+              {/* Art. 1111 del Código Civil y Comercial: avisar del derecho
+                  de arrepentimiento al comprar. Sin el aviso, el plazo no
+                  corre. */}
+              <p className="text-xs text-neutral-300 text-center leading-relaxed">
+                Podés arrepentirte dentro de los 10 días desde que recibís tus
+                entradas, hasta 24 horas antes del evento, y se te devuelve
+                todo.{' '}
+                <Link
+                  href="/terminos"
+                  className="text-indigo-400 hover:text-indigo-300 underline underline-offset-2"
+                >
+                  Ver condiciones
+                </Link>
+              </p>
             </div>
           </section>
 
