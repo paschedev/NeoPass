@@ -9,10 +9,7 @@ import {
 } from '@nestjs/common';
 import { User } from '@prisma/client';
 import * as bcrypt from 'bcrypt';
-import {
-  CURRENT_LEGAL_VERSIONS,
-  legalDocumentsFor,
-} from '../legal/legal-documents';
+import { legalAcceptancesFor } from '../legal/legal-documents';
 import { MailService } from '../mail/mail.service';
 import { isUniqueViolation } from '../prisma/prisma-errors';
 import { AuthService } from './auth.service';
@@ -66,10 +63,8 @@ export class GoogleSignInService {
     if (await this.userRepository.findByGoogleId(google.sub)) {
       throw new ConflictException(GOOGLE_IN_ANOTHER_ACCOUNT);
     }
-    if (
-      accepted.termsVersion === undefined ||
-      accepted.privacyVersion === undefined
-    ) {
+    const { termsVersion, privacyVersion } = accepted;
+    if (termsVersion === undefined || privacyVersion === undefined) {
       // Nothing is saved until the person accepts.
       throw new ConflictException({
         code: GOOGLE_SIGN_UP_NEEDS_TERMS,
@@ -84,10 +79,10 @@ export class GoogleSignInService {
         googleId: google.sub,
         emailVerifiedAt: new Date(),
         legalAcceptances: {
-          create: legalDocumentsFor('CUSTOMER').map((document) => ({
-            document,
-            version: CURRENT_LEGAL_VERSIONS[document],
-          })),
+          create: legalAcceptancesFor('CUSTOMER', {
+            termsVersion,
+            privacyVersion,
+          }),
         },
       });
       return await this.authService.login(user);

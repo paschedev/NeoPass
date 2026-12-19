@@ -1,6 +1,6 @@
 import type { LegalText } from './legal-text';
 
-// Términos de uso de NeoPass, versión 1, generado desde el documento "NeoPass -
+// Términos de uso de NeoPass, versión 2, generado desde el documento "NeoPass -
 // Textos legales". Un cambio de fondo es una versión nueva (utils/legal.ts).
 export const TERMS_TEXT: LegalText = {
   intro: [
@@ -273,7 +273,7 @@ export const TERMS_TEXT: LegalText = {
           items: [
             {
               content: [
-                'Podés revocar tu compra dentro de los 10 días corridos desde que la hiciste, sin dar motivos y sin costo (art. 34 de la Ley 24.240, art. 1110 del Código Civil y Comercial y Resolución 424/2020). Este derecho no se puede renunciar.',
+                'Podés revocar tu compra dentro de los 10 días corridos desde que recibís tus entradas, sin dar motivos y sin costo (art. 34 de la Ley 24.240, arts. 1110 a 1116 del Código Civil y Comercial y Disposición 954/2025 de la Subsecretaría de Defensa del Consumidor y Lealtad Comercial). Este derecho no se puede renunciar.',
               ],
             },
             {
@@ -283,7 +283,7 @@ export const TERMS_TEXT: LegalText = {
                   text: 'soporte@neopass.ar',
                   href: 'mailto:soporte@neopass.ar',
                 },
-                '. No necesitás iniciar sesión: escribinos desde el correo con el que compraste e indicá el evento.',
+                '. No necesitás iniciar sesión: indicá el evento y, si podés, escribinos desde el correo de tu cuenta.',
               ],
             },
             {
@@ -291,7 +291,7 @@ export const TERMS_TEXT: LegalText = {
               items: [
                 {
                   content: [
-                    'el pedido se hace hasta 48 horas antes del inicio del evento, aunque no hayan pasado los 10 días;',
+                    'el pedido tiene que llegarnos al menos 24 horas antes del inicio del evento, aunque no hayan pasado los 10 días;',
                   ],
                 },
                 {

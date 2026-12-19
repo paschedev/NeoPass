@@ -153,4 +153,30 @@ describe('Mail de entradas', () => {
     expect(html).toContain('mailto:soporte@neopass.ar');
     expect(text).toContain('soporte@neopass.ar');
   });
+
+  describe('Aviso del derecho de arrepentimiento', () => {
+    const TERMS_URL = 'https://neopass.test/terminos';
+
+    it('el mail de una compra avisa que se puede arrepentir, con el enlace a las condiciones', () => {
+      const { html, text } = ticketsEmail({
+        name: 'Ana',
+        tickets: [ticket()],
+        ticketsUrl: TICKETS_URL,
+        withdrawal: { termsUrl: TERMS_URL },
+      });
+
+      expect(html).toContain('Podés arrepentirte de la compra');
+      expect(html).toContain('24 horas antes del evento');
+      expect(html).toContain(`href="${TERMS_URL}"`);
+      expect(text).toContain('Podés arrepentirte de la compra');
+      expect(text).toContain(`Condiciones: ${TERMS_URL}`);
+    });
+
+    it('el mail de una entrada transferida o reenviada no lo lleva', () => {
+      const { html, text } = build([ticket()]);
+
+      expect(html).not.toContain('arrepentirte');
+      expect(text).not.toContain('arrepentirte');
+    });
+  });
 });

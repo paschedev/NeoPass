@@ -119,6 +119,7 @@ export class TicketsService {
           ticketTypeName: ticket.ticketType.name,
           ...eventForMail(ticket.ticketType.event),
         })),
+        purchase: true,
       },
       `tickets-${orderId}`,
     );

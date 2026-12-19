@@ -6,11 +6,10 @@ import {
   IsOptional,
   IsIn,
   Matches,
-  Equals,
 } from 'class-validator';
 import { EmailField } from '../../common/email-field.decorator';
 import { NoNeoPassName } from '../../common/brand-name';
-import { CURRENT_LEGAL_VERSIONS } from '../../legal/legal-documents';
+import { ACCEPTED_LEGAL_VERSIONS } from '../../legal/legal-documents';
 
 const TERMS_MESSAGE =
   'Aceptá la versión vigente de los Términos de uso y la Política de privacidad';
@@ -48,15 +47,16 @@ export class RegisterUserDto {
   captchaToken?: string;
 
   // The versions of the legal texts the person accepted; a missing or older
-  // one means they never saw the texts in force.
-  @Equals(CURRENT_LEGAL_VERSIONS.TERMS, { message: TERMS_MESSAGE })
+  // one means they never saw the texts in force (the one before is still let
+  // in while a new version goes out).
+  @IsIn(ACCEPTED_LEGAL_VERSIONS.TERMS, { message: TERMS_MESSAGE })
   termsVersion: number;
 
-  @Equals(CURRENT_LEGAL_VERSIONS.PRIVACY, { message: TERMS_MESSAGE })
+  @IsIn(ACCEPTED_LEGAL_VERSIONS.PRIVACY, { message: TERMS_MESSAGE })
   privacyVersion: number;
 
   @ValidateIf((o) => o.role === 'ORGANIZER')
-  @Equals(CURRENT_LEGAL_VERSIONS.ORGANIZER_TERMS, {
+  @IsIn(ACCEPTED_LEGAL_VERSIONS.ORGANIZER_TERMS, {
     message: 'Aceptá la versión vigente de los Términos para organizadores',
   })
   organizerTermsVersion?: number;
