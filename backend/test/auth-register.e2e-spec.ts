@@ -224,25 +224,19 @@ describe('Registro', () => {
       expect(user.legalAcceptances).toHaveLength(3);
     });
 
-    // Whoever loaded the sign-up before a new version went out isn't stuck,
-    // and the account keeps the version it was shown, not the new one.
-    it('mientras sale una versión nueva, la anterior se acepta y queda registrada la que vio', async () => {
-      await register({
-        ...ORGANIZER,
-        termsVersion: CURRENT_LEGAL_VERSIONS.TERMS - 1,
-        organizerTermsVersion: CURRENT_LEGAL_VERSIONS.ORGANIZER_TERMS - 1,
-      }).expect(201);
+    // The release that brought version 2 of the terms and version 3 of the
+    // organizer terms is out: the ones before them no longer sign up.
+    it('pasado el cambio, la versión anterior de cada texto ya no se acepta', async () => {
+      for (const old of [
+        { termsVersion: CURRENT_LEGAL_VERSIONS.TERMS - 1 },
+        {
+          organizerTermsVersion: CURRENT_LEGAL_VERSIONS.ORGANIZER_TERMS - 1,
+        },
+      ]) {
+        await register({ ...ORGANIZER, ...old }).expect(400);
+      }
 
-      expect(
-        (await acceptances()).map(({ document, version }) => [
-          document,
-          version,
-        ]),
-      ).toEqual([
-        ['TERMS', CURRENT_LEGAL_VERSIONS.TERMS - 1],
-        ['PRIVACY', CURRENT_LEGAL_VERSIONS.PRIVACY],
-        ['ORGANIZER_TERMS', CURRENT_LEGAL_VERSIONS.ORGANIZER_TERMS - 1],
-      ]);
+      expect(await t.prisma.user.count()).toBe(0);
     });
   });
 });

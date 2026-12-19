@@ -12,6 +12,11 @@ import { freeTicketsEmail } from './templates/free-tickets-email';
 import { passwordResetEmail } from './templates/password-reset-email';
 import { TicketForMail, ticketsEmail } from './templates/tickets-email';
 import {
+  withdrawalNoticeEmail,
+  withdrawalReceiptEmail,
+  type WithdrawalForMail,
+} from './templates/withdrawal-emails';
+import {
   renderTicketsPdf,
   ticketPdfPages,
   ticketsPdfFilename,
@@ -77,6 +82,24 @@ export interface GoogleLinkedJob {
   name: string;
 }
 
+// To the buyer who withdrew from a purchase: the receipt with its code.
+export interface WithdrawalReceiptJob {
+  to: string;
+  name: string;
+  organizerName: string;
+  withdrawal: WithdrawalForMail;
+}
+
+// To the organizer: who withdrew and what to refund.
+export interface WithdrawalNoticeJob {
+  to: string;
+  name: string;
+  buyer: { name: string; email: string };
+  operations: string[];
+  eventId: string;
+  withdrawal: WithdrawalForMail;
+}
+
 @Injectable()
 export class MailService {
   private resend: Resend;
@@ -127,6 +150,22 @@ export class MailService {
 
   async queueGoogleLinkedNotice(job: GoogleLinkedJob) {
     await this.mailQueue.add('send-google-linked', job, REGULAR_MAIL);
+  }
+
+  // `jobId` makes both idempotent: one mail per withdrawal. The buyer is
+  // looking at the screen waiting for the code.
+  async queueWithdrawalReceipt(job: WithdrawalReceiptJob, jobId: string) {
+    await this.mailQueue.add('send-withdrawal-receipt', job, {
+      ...AWAITED_MAIL,
+      jobId,
+    });
+  }
+
+  async queueWithdrawalNotice(job: WithdrawalNoticeJob, jobId: string) {
+    await this.mailQueue.add('send-withdrawal-notice', job, {
+      ...REGULAR_MAIL,
+      jobId,
+    });
   }
 
   async sendTicketsEmail(
@@ -200,6 +239,41 @@ export class MailService {
       from: SUPPORT_SENDER,
       to,
       ...googleLinkedEmail({ name }),
+    });
+  }
+
+  async sendWithdrawalReceipt({
+    to,
+    name,
+    organizerName,
+    withdrawal,
+  }: WithdrawalReceiptJob) {
+    await this.send({
+      from: SUPPORT_SENDER,
+      to,
+      ...withdrawalReceiptEmail({ name, organizerName, withdrawal }),
+    });
+  }
+
+  async sendWithdrawalNotice({
+    to,
+    name,
+    buyer,
+    operations,
+    eventId,
+    withdrawal,
+  }: WithdrawalNoticeJob) {
+    const eventUrl = new URL(`/panel/eventos/${eventId}`, this.frontendUrl);
+    await this.send({
+      from: SUPPORT_SENDER,
+      to,
+      ...withdrawalNoticeEmail({
+        name,
+        buyer,
+        operations,
+        eventUrl: eventUrl.toString(),
+        withdrawal,
+      }),
     });
   }
 

@@ -1,7 +1,7 @@
 'use client';
 
 import { useState } from 'react';
-import { ArrowRightLeft, Eye, EyeOff, Gift, X } from 'lucide-react';
+import { ArrowRightLeft, Eye, EyeOff, Gift, Undo2, X } from 'lucide-react';
 import { QRCodeSVG } from 'qrcode.react';
 import Modal from '@/components/ui/Modal';
 import type { UserSearchResult } from '@/hooks/useUserSearch';
@@ -11,18 +11,21 @@ import { formatEventRange, formatWeekdayDateTime } from '@/utils/format';
 import { ticketBadge } from '@/utils/my-tickets';
 import { isVoidTicket, type MyTicket } from './types';
 
-// Entrada abierta: QR oculto hasta tocarlo y transferencia si sigue válida. Un
-// QR free no se transfiere: el QR es el mismo que llegó por mail.
+// Entrada abierta: QR oculto hasta tocarlo, transferencia si sigue válida y
+// arrepentimiento si el servidor dice que la compra todavía lo admite. Un QR
+// free no se transfiere: el QR es el mismo que llegó por mail.
 export default function TicketModal({
   ticket,
   onClose,
   onTransfer,
   transferring,
+  onWithdraw,
 }: {
   ticket: MyTicket | null;
   onClose: () => void;
   onTransfer: (ticket: MyTicket, user: UserSearchResult) => void;
   transferring: boolean;
+  onWithdraw: (ticket: MyTicket) => void;
 }) {
   return (
     <Modal
@@ -39,9 +42,32 @@ export default function TicketModal({
           onClose={onClose}
           onTransfer={onTransfer}
           transferring={transferring}
+          onWithdraw={onWithdraw}
         />
       )}
     </Modal>
+  );
+}
+
+// Después del arrepentimiento: el código del pedido y en qué está la
+// devolución.
+function WithdrawalNotice({
+  withdrawal,
+}: {
+  withdrawal: NonNullable<MyTicket['withdrawal']>;
+}) {
+  return (
+    <div className="bg-white/5 border border-white/10 rounded-2xl p-6 mb-8 text-center space-y-2">
+      <p className="font-semibold text-white">Arrepentimiento pedido</p>
+      <p className="font-mono text-lg tracking-widest text-indigo-300">
+        {withdrawal.code}
+      </p>
+      <p className="text-sm text-neutral-300">
+        {withdrawal.refunded
+          ? 'Mercado Pago ya registró la devolución del total que pagaste.'
+          : 'Las entradas de la compra ya no sirven para entrar. El organizador te devuelve el total por Mercado Pago dentro de los 5 días.'}
+      </p>
+    </div>
   );
 }
 
@@ -50,11 +76,13 @@ function TicketDetail({
   onClose,
   onTransfer,
   transferring,
+  onWithdraw,
 }: {
   ticket: MyTicket;
   onClose: () => void;
   onTransfer: (ticket: MyTicket, user: UserSearchResult) => void;
   transferring: boolean;
+  onWithdraw: (ticket: MyTicket) => void;
 }) {
   const [qrRevealed, setQrRevealed] = useState(false);
   const [showTransfer, setShowTransfer] = useState(false);
@@ -93,7 +121,9 @@ function TicketDetail({
           )}
         </div>
 
-        {isVoidTicket(ticket.status) ? (
+        {ticket.withdrawal ? (
+          <WithdrawalNotice withdrawal={ticket.withdrawal} />
+        ) : isVoidTicket(ticket.status) ? (
           <p className="bg-white/5 border border-white/10 rounded-2xl p-6 mb-8 text-center text-sm text-neutral-300">
             {ticket.freeTicket
               ? 'El organizador anuló esta entrada y el QR ya no sirve para entrar.'
@@ -173,6 +203,17 @@ function TicketDetail({
               />
             )}
           </div>
+        )}
+
+        {ticket.withdrawable && (
+          <button
+            type="button"
+            onClick={() => onWithdraw(ticket)}
+            className="mt-3 w-full py-3 rounded-xl flex items-center justify-center gap-2 text-sm font-medium text-neutral-400 hover:text-white hover:bg-white/5 transition-colors"
+          >
+            <Undo2 className="w-4 h-4" />
+            Arrepentirme de la compra
+          </button>
         )}
       </div>
     </>

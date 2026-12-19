@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react';
 import { useParams } from 'next/navigation';
 import EventDetailHeader from '@/components/panel/event-detail/EventDetailHeader';
 import EventSalesView from '@/components/panel/event-detail/EventSalesView';
+import Withdrawals from '@/components/panel/event-detail/Withdrawals';
 import PromoterPayouts from '@/components/panel/event-detail/PromoterPayouts';
 import FreeTickets from '@/components/panel/event-detail/FreeTickets';
 import CheckInProgress from '@/components/panel/event-detail/CheckInProgress';
@@ -13,6 +14,7 @@ import EventActivity from '@/components/panel/event-detail/EventActivity';
 import LockedSection from '@/components/panel/event-detail/LockedSection';
 import type {
   EventSales,
+  PurchaseWithdrawal,
   TeamEvent,
 } from '@/components/panel/event-detail/types';
 import { apiFetch } from '@/utils/api';
@@ -23,14 +25,22 @@ import {
   freeTicketTypeOptions,
 } from '@/utils/free-tickets';
 
+// Las ventas, con los arrepentimientos (null si no se pudieron cargar).
+type Sales = { sales: EventSales; withdrawals: PurchaseWithdrawal[] | null };
+
 type Loaded =
   | { state: 'loading' }
-  | { state: 'ready'; event: TeamEvent; sales: EventSales | null }
+  | { state: 'ready'; event: TeamEvent; sales: Sales | null }
   | { state: 'missing' }
   | { state: 'failed' };
 
-// Primero el evento con lo que puede hacer quien lo abre; las ventas, solo si
-// las puede ver.
+async function loadWithdrawals(id: string) {
+  const res = await apiFetch(`/events/organizer/${id}/withdrawals`);
+  return res.ok ? ((await res.json()) as PurchaseWithdrawal[]) : null;
+}
+
+// Primero el evento con lo que puede hacer quien lo abre; las ventas y los
+// arrepentimientos, solo si las puede ver, juntos para que la página no salte.
 async function loadEvent(id: string): Promise<Loaded> {
   const res = await apiFetch(`/events/organizer/${id}`);
   // Un evento ajeno (403) o inexistente (404) se ve igual.
@@ -40,12 +50,18 @@ async function loadEvent(id: string): Promise<Loaded> {
   if (!can(event.access, 'VIEW_SALES')) {
     return { state: 'ready', event, sales: null };
   }
-  const salesRes = await apiFetch(`/events/organizer/${id}/sales`);
+  const [salesRes, withdrawals] = await Promise.all([
+    apiFetch(`/events/organizer/${id}/sales`),
+    loadWithdrawals(id).catch((error: unknown) => {
+      console.error(error);
+      return null;
+    }),
+  ]);
   if (!salesRes.ok) throw new Error(`GET sales ${salesRes.status}`);
   return {
     state: 'ready',
     event,
-    sales: (await salesRes.json()) as EventSales,
+    sales: { sales: (await salesRes.json()) as EventSales, withdrawals },
   };
 }
 
@@ -112,7 +128,7 @@ function EventSections({
   sales,
 }: {
   event: TeamEvent;
-  sales: EventSales | null;
+  sales: Sales | null;
 }) {
   const { access } = event;
   const phase = getEventPhase(event, new Date());
@@ -128,10 +144,13 @@ function EventSections({
       <EventDetailHeader
         event={event}
         access={access}
-        ticketsSold={sales?.totals.sold ?? 0}
+        ticketsSold={sales?.sales.totals.sold ?? 0}
       />
       {sales ? (
-        <EventSalesView sales={sales} />
+        <>
+          <EventSalesView sales={sales.sales} />
+          <Withdrawals withdrawals={sales.withdrawals} />
+        </>
       ) : (
         <LockedSection title="Ventas" permission="VIEW_SALES" />
       )}

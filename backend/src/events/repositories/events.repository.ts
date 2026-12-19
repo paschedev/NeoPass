@@ -398,12 +398,16 @@ export class EventsRepository {
     });
   }
 
-  // Orders whose approved payment was later refunded or charged back.
+  // Orders whose approved payment was later refunded or charged back, and
+  // purchases the buyer withdrew from (refunded or not yet), each once.
   async countRefundedOrders(eventId: string) {
     return this.prisma.order.count({
       where: {
         status: 'CANCELLED',
-        payment: { status: 'REFUNDED' },
+        OR: [
+          { payment: { status: 'REFUNDED' } },
+          { withdrawal: { isNot: null } },
+        ],
         orderItems: { some: { ticketType: { eventId } } },
       },
     });

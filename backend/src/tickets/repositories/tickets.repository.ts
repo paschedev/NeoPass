@@ -19,6 +19,26 @@ const CHECK_IN_FOR_DOOR = {
   scanner: { select: { name: true } },
 } satisfies Prisma.CheckInSelect;
 
+// What "Mis entradas" needs about a ticket's order to offer the withdrawal.
+const ORDER_FOR_MY_TICKETS = {
+  userId: true,
+  status: true,
+  totalAmount: true,
+  payment: { select: { status: true, createdAt: true } },
+  tickets: {
+    select: {
+      status: true,
+      userId: true,
+      isGuestList: true,
+      freeTicketGrantId: true,
+    },
+  },
+  orderItems: {
+    select: { quantity: true, ticketType: { select: { name: true } } },
+  },
+  withdrawal: { select: { code: true, refundedAt: true } },
+} satisfies Prisma.OrderSelect;
+
 // Free tickets sent to a mailbox (see `emailKey` in the schema).
 const freeTicketsTo = (emailKey: string) =>
   ({
@@ -75,6 +95,9 @@ export class TicketsRepository {
         status: true,
         qrCode: true,
         freeTicketGrant: { select: { validUntil: true } },
+        // Whether the buyer can withdraw from the purchase, or already did.
+        // Never leaves the server as is: other holders' ids are in it.
+        order: { select: ORDER_FOR_MY_TICKETS },
         ticketType: {
           select: {
             name: true,
@@ -174,6 +197,7 @@ export class TicketsRepository {
     return this.prisma.order.findUnique({
       where: { id: orderId },
       select: {
+        status: true,
         user: { select: { email: true, name: true } },
         tickets: {
           select: {

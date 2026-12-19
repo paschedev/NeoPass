@@ -14,6 +14,7 @@ import { getEventPhase } from '../events/event-phase';
 import { checkInOpensAt } from './check-in-window';
 import { Prisma } from '@prisma/client';
 import { eventForMail } from './event-for-mail';
+import { withdrawalForBuyer } from './withdrawal-window';
 import {
   organizerDisplayName,
   type OrganizerForName,
@@ -104,10 +105,13 @@ export class TicketsService {
   }
 
   // Called after the payment commits, never inside its transaction: a payment
-  // that rolls back must not send tickets. One mail per order (jobId).
+  // that rolls back must not send tickets. One mail per order (jobId), and
+  // none once the order was cancelled (a refund or a withdrawal voided them).
   async queueOrderTicketsEmail(orderId: string) {
     const order = await this.ticketsRepository.findOrderTicketsForMail(orderId);
-    if (!order || order.tickets.length === 0) return;
+    if (!order || order.status !== 'PAID' || order.tickets.length === 0) {
+      return;
+    }
 
     await this.mailService.queueTicketsEmail(
       {
@@ -134,16 +138,19 @@ export class TicketsService {
       userId,
       account?.emailVerifiedAt ? account.emailKey : null,
     );
+    const now = new Date();
     return tickets.map(
       ({
         ticketType: { event, ...ticketType },
         freeTicketGrant,
+        order,
         ...ticket
       }) => ({
         ...ticket,
         freeTicket: freeTicketGrant && {
           validUntil: freeTicketGrant.validUntil,
         },
+        ...withdrawalForBuyer(order, event, userId, now),
         ticketType: { ...ticketType, event: withDeletionNotice(event) },
       }),
     );

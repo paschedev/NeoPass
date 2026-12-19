@@ -9,6 +9,8 @@ import {
   MailService,
   PasswordResetEmailJob,
   TicketsEmailJob,
+  WithdrawalNoticeJob,
+  WithdrawalReceiptJob,
 } from './mail.service';
 
 type MailJob = Job<
@@ -18,6 +20,8 @@ type MailJob = Job<
   | EmailCodeJob
   | EmailChangedJob
   | GoogleLinkedJob
+  | WithdrawalReceiptJob
+  | WithdrawalNoticeJob
 >;
 
 // Several sends at once, capped for the whole queue (every replica counts)
@@ -87,6 +91,18 @@ export class MailProcessor extends WorkerHost {
       case 'send-google-linked': {
         await this.mailService.sendGoogleLinkedNotice(
           job.data as GoogleLinkedJob,
+        );
+        break;
+      }
+      case 'send-withdrawal-receipt': {
+        await this.mailService.sendWithdrawalReceipt(
+          job.data as WithdrawalReceiptJob,
+        );
+        break;
+      }
+      case 'send-withdrawal-notice': {
+        await this.mailService.sendWithdrawalNotice(
+          job.data as WithdrawalNoticeJob,
         );
         break;
       }

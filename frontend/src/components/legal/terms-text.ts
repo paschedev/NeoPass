@@ -278,12 +278,12 @@ export const TERMS_TEXT: LegalText = {
             },
             {
               content: [
-                'Lo pedís desde el "Botón de arrepentimiento", al pie de la página de inicio, o escribiendo a ',
+                'Lo pedís desde Mis entradas, con el botón "Arrepentirme de la compra". También podés pedirlo sin iniciar sesión, desde el "Botón de arrepentimiento" al pie de la página de inicio o escribiendo a ',
                 {
                   text: 'soporte@neopass.ar',
                   href: 'mailto:soporte@neopass.ar',
                 },
-                '. No necesitás iniciar sesión: indicá el evento y, si podés, escribinos desde el correo de tu cuenta.',
+                ': indicá el evento y, si podés, escribinos desde el correo de tu cuenta.',
               ],
             },
             {
@@ -313,12 +313,12 @@ export const TERMS_TEXT: LegalText = {
             },
             {
               content: [
-                'Dentro de las 24 horas te enviamos por correo el código de tu pedido y le avisamos al organizador.',
+                'Te enviamos por correo el código de tu pedido y le avisamos al organizador: en el momento si lo pediste desde Mis entradas, o dentro de las 24 horas por las otras vías.',
               ],
             },
             {
               content: [
-                'El organizador te devuelve el total pagado, incluido el cargo de servicio, por el mismo medio de pago, dentro de los 5 días corridos y antes del inicio del evento. Cuando hace la devolución, las entradas de esa compra se anulan y sus QR dejan de servir. Según tu banco o tarjeta, el dinero puede tardar más en verse reflejado.',
+                'El organizador te devuelve el total pagado, incluido el cargo de servicio, por el mismo medio de pago, dentro de los 5 días corridos y antes del inicio del evento. Las entradas de esa compra se anulan y sus QR dejan de servir: en el momento si lo pediste desde Mis entradas, o cuando el organizador hace la devolución. Según tu banco o tarjeta, el dinero puede tardar más en verse reflejado.',
               ],
             },
             {

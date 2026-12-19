@@ -6,6 +6,7 @@ import {
   ENCRYPTED_TOKEN_PREFIX,
   MercadoPagoTokenCipher,
 } from '../mercadopago-token-cipher';
+import { moveFeeBalance, reverseOrderSale } from './order-sale';
 
 // A payment can wait for the organizer's row or a ticket type's row while
 // other payments of the same sale go through (PaymentsProcessor runs several
@@ -351,8 +352,10 @@ export class PaymentsRepository {
   // back on sale and the promoter loses the commission of that order.
   // A part of a combined payment stops counting towards its order, and if
   // the order was already paid with it, the order is reversed the same way.
-  // Conditional on PAID so it applies only once. Returns the
-  // order id, or null if there was nothing to reverse.
+  // Conditional on PAID so it applies only once. If the buyer had withdrawn
+  // from the purchase, its sale was reversed then: the refund only records
+  // that Mercado Pago returned the money. Returns what changed, or null if
+  // nothing did.
   async refundPaymentTransaction(providerPaymentId: string) {
     return this.prisma.$transaction(async (tx) => {
       await tx.paymentPart.updateMany({
@@ -369,9 +372,13 @@ export class PaymentsRepository {
         where: { id: payment.orderId, status: 'PAID' },
         data: { status: 'CANCELLED' },
       });
-      if (count === 0) return null;
+      if (count === 0) {
+        const refunded = await closeWithdrawal(tx, payment);
+        return refunded
+          ? { orderId: payment.orderId, change: 'WITHDRAWAL_REFUNDED' as const }
+          : null;
+      }
 
-      await moveFeeBalance(tx, payment.orderId, 'refund');
       await tx.payment.update({
         where: { id: payment.id },
         data: { status: 'REFUNDED' },
@@ -380,57 +387,34 @@ export class PaymentsRepository {
         where: { orderId: payment.orderId },
         data: { status: 'REFUNDED' },
       });
-      // Same lock order as a checkout (OrdersRepository.createPendingOrder).
-      const items = await tx.orderItem.findMany({
-        where: { orderId: payment.orderId },
-        orderBy: { ticketTypeId: 'asc' },
-      });
-      for (const item of items) {
-        await tx.ticketType.update({
-          where: { id: item.ticketTypeId },
-          data: { sold: { decrement: item.quantity } },
-        });
-      }
-      const { promoterId, promoterCommission } =
-        await tx.order.findUniqueOrThrow({
-          where: { id: payment.orderId },
-          select: { promoterId: true, promoterCommission: true },
-        });
-      if (promoterId && promoterCommission) {
-        await tx.eventStaff.update({
-          where: { id: promoterId },
-          data: { totalEarned: { decrement: promoterCommission } },
-        });
-      }
-      return payment.orderId;
+      await reverseOrderSale(tx, payment.orderId);
+      return { orderId: payment.orderId, change: 'REVERSED' as const };
     });
   }
 }
 
-// The organizer's balance with NeoPass after one of their sales is paid
-// (adds its deviation, drops what it collected) or refunded (undoes both,
-// assuming Mercado Pago returns the marketplace_fee: VER-08). Never below
-// zero: a deviation in the organizer's favor lowers a debt, it never leaves
-// them credit. It runs before any ticket type is touched, so it locks the
-// organizer's row in the same order as a checkout. Returns the organizer's
-// release term, read with their row already locked.
-async function moveFeeBalance(
+// The organizer refunded a purchase the buyer withdrew from: the payment is
+// refunded and the withdrawal records when, once. Of a combined payment, only
+// when no part of it is left approved. False if there was no withdrawal to
+// close.
+async function closeWithdrawal(
   tx: Prisma.TransactionClient,
-  orderId: string,
-  change: 'pay' | 'refund',
+  payment: { id: string; orderId: string },
 ) {
-  const sign = change === 'pay' ? 1 : -1;
-  const [organizer] = await tx.$queryRaw<{ releaseDays: number | null }[]>`
-    UPDATE "User" u
-    SET "mercadoPagoFeeBalance" = GREATEST(0, u."mercadoPagoFeeBalance"
-      + ${sign} * (COALESCE(o."feeDeviation", 0) - o."feeAdjustment"))
-    FROM "Order" o
-    JOIN "OrderItem" oi ON oi."orderId" = o.id
-    JOIN "TicketType" tt ON tt.id = oi."ticketTypeId"
-    JOIN "Event" e ON e.id = tt."eventId"
-    WHERE o.id = ${orderId} AND u.id = e."organizerId"
-    RETURNING u."mercadoPagoReleaseDays" AS "releaseDays"`;
-  return organizer?.releaseDays ?? null;
+  const approvedParts = await tx.paymentPart.count({
+    where: { orderId: payment.orderId, status: 'APPROVED' },
+  });
+  if (approvedParts > 0) return false;
+  const { count } = await tx.purchaseWithdrawal.updateMany({
+    where: { orderId: payment.orderId, refundedAt: null },
+    data: { refundedAt: new Date() },
+  });
+  if (count === 0) return false;
+  await tx.payment.update({
+    where: { id: payment.id },
+    data: { status: 'REFUNDED' },
+  });
+  return true;
 }
 
 const APPROVED_PART_FIELDS = {

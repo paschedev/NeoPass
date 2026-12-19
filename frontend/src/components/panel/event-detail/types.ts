@@ -100,3 +100,17 @@ export interface EventPromoter {
   balance: number;
   payments: { amount: number; note: string | null; createdAt: string }[];
 }
+
+// Respuesta de GET /events/organizer/:id/withdrawals: quien se arrepintió de
+// una compra, cuánto hay que devolverle y si Mercado Pago ya lo registró.
+export interface PurchaseWithdrawal {
+  id: string;
+  code: string;
+  amount: number;
+  createdAt: string;
+  refundedAt: string | null;
+  buyer: { name: string; email: string };
+  tickets: number;
+  // Números de operación de Mercado Pago (uno por medio de pago).
+  operations: string[];
+}
