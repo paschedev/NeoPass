@@ -1,6 +1,11 @@
 import { BadRequestException, Injectable } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { SUPPORT_EMAIL } from '../mail/mail-addresses';
+import {
+  operationsText,
+  WITHDRAWAL_REFUND_INSTRUCTION,
+} from '../mail/templates/withdrawal-emails';
+import { formatPesos } from '../common/amounts';
 import { ListNotificationsQueryDto } from './dto/list-notifications-query.dto';
 import {
   AddingNotice,
@@ -199,6 +204,30 @@ export class NotificationsService {
         : `${what} ${code} (${typeName}) vuelve a servir para entrar.`,
       eventId: event.id,
       actionUrl: `/panel/eventos/${event.id}`,
+    });
+  }
+
+  // A buyer withdrew from a purchase: the event's organizer has to refund it
+  // (the same data goes by mail). Once per order.
+  async notifyPurchaseWithdrawal(withdrawal: {
+    orderId: string;
+    code: string;
+    amount: Prisma.Decimal;
+    buyer: { name: string; email: string };
+    operations: string[];
+    event: { id: string; title: string; organizerId: string };
+  }) {
+    const { orderId, code, buyer, operations, event } = withdrawal;
+    const amount = formatPesos(withdrawal.amount.toNumber());
+    await this.notificationsRepository.createOnce({
+      userId: event.organizerId,
+      type: 'SYSTEM',
+      title: `Arrepentimiento en ${event.title}`,
+      message: `${buyer.name} (${buyer.email}) se arrepintió de su compra (código ${code}) y sus entradas ya están anuladas. ${WITHDRAWAL_REFUND_INSTRUCTION} Monto: ${amount}. Operación de Mercado Pago: ${operationsText(operations)}.`,
+      eventId: event.id,
+      actionUrl: `/panel/eventos/${event.id}`,
+      metadata: { reason: 'PURCHASE_WITHDRAWAL', orderId, code },
+      openGroupKey: `withdrawal:${orderId}`,
     });
   }
 

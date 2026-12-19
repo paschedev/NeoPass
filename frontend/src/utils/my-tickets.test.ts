@@ -28,6 +28,8 @@ function ticket(
     status,
     qrCode: `qr-${id}`,
     freeTicket: null,
+    withdrawable: null,
+    withdrawal: null,
     ticketType: {
       name: 'General',
       event: {
@@ -144,6 +146,14 @@ describe('ticketBadge', () => {
       'devuelta de un evento eliminado',
       ticket('a', { status: 'REFUNDED', deleted: true }),
       'VOID',
+    ],
+    [
+      'de una compra arrepentida',
+      {
+        ...ticket('a', { status: 'REFUNDED' }),
+        withdrawal: { code: 'ARR-7K2M9Q', refunded: false },
+      },
+      'WITHDRAWN',
     ],
   ])('una entrada %s se marca con su etiqueta', (_, myTicket, badge) => {
     expect(ticketBadge(myTicket, NOW)).toBe(badge);

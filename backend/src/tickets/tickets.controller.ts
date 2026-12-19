@@ -17,10 +17,16 @@ import { TicketsService } from './tickets.service';
 import { TransferTicketDto } from './dto/transfer-ticket.dto';
 import { CheckInDto } from './dto/check-in.dto';
 import { ParseIdPipe } from '../common/parse-id.pipe';
+import { WithdrawalsService } from './withdrawals.service';
+
+const HOUR_MS = 60 * 60_000;
 
 @Controller('tickets')
 export class TicketsController {
-  constructor(private ticketsService: TicketsService) {}
+  constructor(
+    private ticketsService: TicketsService,
+    private withdrawalsService: WithdrawalsService,
+  ) {}
 
   @UseGuards(JwtAuthGuard)
   @Get('my-tickets')
@@ -43,6 +49,18 @@ export class TicketsController {
   ) {
     await this.ticketsService.transferTicket(id, userId, body.targetUserId);
     return { success: true, message: 'Entrada transferida con éxito' };
+  }
+
+  // Withdraws from the whole purchase of the ticket. Per buyer: a few tries
+  // an hour cover a double tap or a second tab.
+  @Throttle({ default: { limit: 10, ttl: HOUR_MS } })
+  @UseGuards(JwtAuthGuard, UserThrottlerGuard)
+  @Post(':id/withdraw')
+  withdraw(
+    @Param('id', ParseIdPipe) id: string,
+    @CurrentUser('userId') userId: string,
+  ) {
+    return this.withdrawalsService.withdraw(id, userId);
   }
 
   // Per scanner, not per IP: every scanner of a door shares the venue's WiFi.

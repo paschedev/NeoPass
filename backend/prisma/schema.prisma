@@ -137,7 +137,7 @@ model User {
 
   // Sign in with Google: the linked Google account (its "sub", which never
   // changes). Linking it also confirms the email.
-  googleId        String?   @unique
+  googleId String? @unique
 
   // Mercado Pago (OAuth). The access token lasts 180 days and is renewed with
   // the refresh token, which changes on every renewal. Accounts linked before
@@ -177,19 +177,20 @@ model User {
   orders                     Order[]
   tickets                    Ticket[] // Tickets currently owned by the user
   checkIns                   CheckIn[] // Scans performed by this user
-  organizedEvents            Event[]           @relation("EventOrganizer")
-  deletedEvents              Event[]           @relation("EventDeletedBy")
+  organizedEvents            Event[]              @relation("EventOrganizer")
+  deletedEvents              Event[]              @relation("EventDeletedBy")
   organizerProfile           OrganizerProfile?
   eventStaff                 EventStaff[]
   promoterPaymentsRegistered PromoterPayment[]
   eventActivity              EventActivity[]
   freeTicketGrantsIssued     FreeTicketGrant[]
-  ticketPresets              TicketPreset[]    @relation("OrganizerPresets")
+  ticketPresets              TicketPreset[]       @relation("OrganizerPresets")
   notifications              Notification[]
   emailCode                  EmailCode?
   legalAcceptances           LegalAcceptance[]
-  suspendedUsers             User[]            @relation("UserSuspendedBy")
-  cancelledTickets           Ticket[]          @relation("TicketCancelledBy")
+  suspendedUsers             User[]               @relation("UserSuspendedBy")
+  cancelledTickets           Ticket[]             @relation("TicketCancelledBy")
+  purchaseWithdrawals        PurchaseWithdrawal[]
 }
 
 // Which version of each legal text an account accepted, and when: the proof
@@ -311,18 +312,18 @@ model TicketBatch {
 }
 
 model TicketType {
-  id          String         @id @default(uuid())
-  eventId     String
-  event       Event          @relation(fields: [eventId], references: [id])
-  batchId     String?
-  batch       TicketBatch?   @relation(fields: [batchId], references: [id])
-  category    TicketCategory @default(GENERAL)
-  name        String
-  description String?
-  price       Decimal        @db.Decimal(10, 2)
-  stock       Int
-  sold        Int            @default(0)
-  reserved    Int            @default(0)
+  id                String         @id @default(uuid())
+  eventId           String
+  event             Event          @relation(fields: [eventId], references: [id])
+  batchId           String?
+  batch             TicketBatch?   @relation(fields: [batchId], references: [id])
+  category          TicketCategory @default(GENERAL)
+  name              String
+  description       String?
+  price             Decimal        @db.Decimal(10, 2)
+  stock             Int
+  sold              Int            @default(0)
+  reserved          Int            @default(0)
   // When the organizer took it off sale, for good: buyers stop seeing it and
   // can't buy it, its tickets stay valid and it still goes out as a free
   // ticket. Null = it sells with its batch.
@@ -395,9 +396,31 @@ model Order {
   paymentParts PaymentPart[]
   orderItems   OrderItem[]
   tickets      Ticket[]
+  withdrawal   PurchaseWithdrawal?
 
   @@index([userId])
   @@index([promoterId])
+}
+
+// The buyer withdrew from the purchase (art. 1110 of the Civil and Commercial
+// Code, Disp. 954/2025) from "Mis entradas": the order was cancelled and its
+// tickets voided at once, and the organizer refunds the payment from Mercado
+// Pago. `code` is the receipt the buyer gets by mail; `amount`, what has to be
+// refunded (the order's total, service fee included). `refundedAt`: when
+// Mercado Pago reported the total refund; null while it is owed.
+model PurchaseWithdrawal {
+  id         String    @id @default(uuid())
+  code       String    @unique
+  amount     Decimal   @db.Decimal(10, 2)
+  createdAt  DateTime  @default(now())
+  refundedAt DateTime?
+
+  orderId String @unique
+  order   Order  @relation(fields: [orderId], references: [id])
+  userId  String
+  user    User   @relation(fields: [userId], references: [id])
+
+  @@index([userId])
 }
 
 model OrderItem {

@@ -139,6 +139,37 @@ describe('Detalle del evento', () => {
       ),
     ).toBeInTheDocument();
     expect(requested('/sales')).toBe(true);
+    expect(requested('/withdrawals')).toBe(true);
+    expect(
+      screen.queryByRole('region', { name: 'Arrepentimientos' }),
+    ).not.toBeInTheDocument();
+  });
+
+  it('con arrepentimientos, los lista junto a las ventas', async () => {
+    server(OWNER);
+    const base = vi.mocked(apiFetch).getMockImplementation()!;
+    vi.mocked(apiFetch).mockImplementation(async (path, init) =>
+      String(path).endsWith('/withdrawals')
+        ? Response.json([
+            {
+              id: 'w1',
+              code: 'ARR-7K2M9Q',
+              amount: 3450,
+              createdAt: '2026-12-01T18:00:00.000Z',
+              refundedAt: null,
+              buyer: { name: 'Bruno Díaz', email: 'bruno@neopass.test' },
+              tickets: 3,
+              operations: ['123456789'],
+            },
+          ])
+        : base(path, init),
+    );
+
+    render(<EventDetailPage />);
+
+    const withdrawals = await region('Arrepentimientos');
+    expect(within(withdrawals).getByText('ARR-7K2M9Q')).toBeInTheDocument();
+    expect(within(withdrawals).getByText('Falta devolver')).toBeInTheDocument();
   });
 
   it('un co-organizador ve lo que tiene permitido; lo demás aparece bloqueado y no se pide', async () => {
@@ -185,6 +216,7 @@ describe('Detalle del evento', () => {
       await screen.findByText('Te quedan 5 de tus 5 QR free.'),
     ).toBeInTheDocument();
     expect(requested('/sales')).toBe(false);
+    expect(requested('/withdrawals')).toBe(false);
   });
 
   it('un co-organizador elige entre los tipos que puede regalar; quien organiza, entre todos', async () => {

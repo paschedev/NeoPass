@@ -1,9 +1,13 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { fireEvent, render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, within } from '@testing-library/react';
 import { apiFetch } from '@/utils/api';
+import toast from '@/utils/toast';
 import MisEntradasPage from './page';
 
 vi.mock('@/utils/api', () => ({ apiFetch: vi.fn() }));
+vi.mock('@/utils/toast', () => ({
+  default: { error: vi.fn(), success: vi.fn() },
+}));
 
 const ticket = (
   id: string,
@@ -16,6 +20,8 @@ const ticket = (
   status: 'VALID',
   qrCode: `qr-${id}`,
   freeTicket,
+  withdrawable: null,
+  withdrawal: null,
   ticketType: {
     name: 'General',
     event: {
@@ -209,5 +215,109 @@ describe('Mis entradas', () => {
       method: 'POST',
       body: JSON.stringify({ code: '123456' }),
     });
+  });
+
+  it('arrepentirse muestra lo que se anula y cuánto se devuelve, y después la entrada muestra el código', async () => {
+    let withdrawn = false;
+    const offer = {
+      totalAmount: 3450,
+      tickets: ['3 × General'],
+      until: '2099-10-09T22:59:00.000Z',
+    };
+    mockApi({
+      '/tickets/my-tickets': () => [
+        {
+          ...ticket(
+            't1',
+            'Fiesta de primavera',
+            '2099-10-10T23:00:00.000Z',
+            '2099-10-11T07:00:00.000Z',
+          ),
+          ...(withdrawn
+            ? {
+                status: 'REFUNDED',
+                withdrawal: { code: 'ARR-7K2M9Q', refunded: false },
+              }
+            : { withdrawable: offer }),
+        },
+      ],
+      '/tickets/my-tickets/locked': () => ({ count: 0 }),
+      '/tickets/t1/withdraw': () => {
+        withdrawn = true;
+        return { code: 'ARR-7K2M9Q' };
+      },
+    });
+
+    render(<MisEntradasPage />);
+    fireEvent.click(await screen.findByText('Fiesta de primavera'));
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Arrepentirme de la compra' }),
+    );
+
+    const confirm = screen.getByRole('dialog', {
+      name: 'Arrepentirte de la compra',
+    });
+    expect(within(confirm).getByText('3 × General')).toBeInTheDocument();
+    expect(within(confirm).getByText('$3.450')).toBeInTheDocument();
+    expect(
+      within(confirm).getByText(/hasta el vie, 9 oct, 19:59/),
+    ).toBeInTheDocument();
+    expect(
+      within(confirm).getByText(/No se puede deshacer/),
+    ).toBeInTheDocument();
+
+    fireEvent.click(
+      within(confirm).getByRole('button', { name: 'Sí, arrepentirme' }),
+    );
+
+    expect(
+      await screen.findByText('Arrepentimiento pedido'),
+    ).toBeInTheDocument();
+    expect(screen.getByText('ARR-7K2M9Q')).toBeInTheDocument();
+    expect(apiFetch).toHaveBeenCalledWith('/tickets/t1/withdraw', {
+      method: 'POST',
+    });
+    expect(toast.success).toHaveBeenCalledWith(
+      'Listo: anulamos tu compra. Tu código es ARR-7K2M9Q.',
+    );
+  });
+
+  it('cancelar la confirmación vuelve a la entrada sin anular nada', async () => {
+    mockApi({
+      '/tickets/my-tickets': () => [
+        {
+          ...ticket(
+            't1',
+            'Fiesta de primavera',
+            '2099-10-10T23:00:00.000Z',
+            '2099-10-11T07:00:00.000Z',
+          ),
+          withdrawable: {
+            totalAmount: 1450,
+            tickets: ['1 × General'],
+            until: '2099-10-09T22:59:00.000Z',
+          },
+        },
+      ],
+      '/tickets/my-tickets/locked': () => ({ count: 0 }),
+    });
+
+    render(<MisEntradasPage />);
+    fireEvent.click(await screen.findByText('Fiesta de primavera'));
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Arrepentirme de la compra' }),
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Cancelar' }));
+
+    expect(
+      screen.queryByRole('dialog', { name: 'Arrepentirte de la compra' }),
+    ).not.toBeInTheDocument();
+    expect(
+      screen.getByRole('button', { name: 'Arrepentirme de la compra' }),
+    ).toBeInTheDocument();
+    expect(apiFetch).not.toHaveBeenCalledWith(
+      '/tickets/t1/withdraw',
+      expect.anything(),
+    );
   });
 });

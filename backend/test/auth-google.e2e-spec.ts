@@ -166,26 +166,13 @@ describe('Entrar con Google', () => {
       expect(accepted).toHaveLength(2);
     });
 
-    it('una versión anterior a la que se acepta no sirve', async () => {
-      await signIn(googleCredential({ email: 'ana@gmail.com' }), {
-        ...ACCEPTED,
-        termsVersion: CURRENT_LEGAL_VERSIONS.TERMS - 2,
-      }).expect(400);
-
-      expect(await t.prisma.user.count()).toBe(0);
-    });
-
-    it('mientras sale una versión nueva, la anterior crea la cuenta y queda registrada', async () => {
+    it('la versión anterior de los términos ya no sirve', async () => {
       await signIn(googleCredential({ email: 'ana@gmail.com' }), {
         ...ACCEPTED,
         termsVersion: CURRENT_LEGAL_VERSIONS.TERMS - 1,
-      }).expect(201);
+      }).expect(400);
 
-      const accepted = await t.prisma.legalAcceptance.findMany({
-        where: { document: 'TERMS' },
-        select: { version: true },
-      });
-      expect(accepted).toEqual([{ version: CURRENT_LEGAL_VERSIONS.TERMS - 1 }]);
+      expect(await t.prisma.user.count()).toBe(0);
     });
 
     it('doble toque: se crea una sola cuenta y los dos pedidos entran a esa', async () => {

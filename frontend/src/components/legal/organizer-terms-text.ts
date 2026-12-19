@@ -215,12 +215,12 @@ export const ORGANIZER_TERMS_TEXT: LegalText = {
             },
             {
               content: [
-                'Si alguien lo pide, te avisamos con su nombre, su correo y el monto.',
+                'Si alguien lo pide, te avisamos por correo y en tus notificaciones de NeoPass, con su nombre, su correo, el monto, el código del pedido y el número de operación de Mercado Pago.',
               ],
             },
             {
               content: [
-                'Tenés que devolverle el total pagado dentro de los 5 días corridos, y siempre antes del inicio del evento, con una devolución total desde Mercado Pago. Al hacerla, las entradas de esa compra se anulan y el lugar vuelve a quedar disponible para la venta. La parte del cargo de servicio la asume NeoPass.',
+                'Tenés que devolverle el total pagado dentro de los 5 días corridos, y siempre antes del inicio del evento, con una devolución total desde Mercado Pago. Las entradas de esa compra se anulan y el lugar vuelve a quedar disponible para la venta: en el momento si lo pidió desde Mis entradas, o cuando hacés la devolución. La parte del cargo de servicio la asume NeoPass.',
               ],
             },
             {
