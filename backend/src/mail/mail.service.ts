@@ -36,6 +36,9 @@ export interface TicketsEmailJob {
   to: string;
   name: string;
   tickets: TicketForMail[];
+  // The mail of a purchase, which tells the buyer they can withdraw. Jobs
+  // queued before this field existed don't carry it.
+  purchase?: boolean;
 }
 
 export interface FreeTicketsEmailJob {
@@ -78,6 +81,7 @@ export interface GoogleLinkedJob {
 export class MailService {
   private resend: Resend;
   private readonly ticketsUrl: string;
+  private readonly termsUrl: string;
   private readonly frontendUrl: string;
   private readonly logger = new Logger(MailService.name);
 
@@ -91,6 +95,7 @@ export class MailService {
     });
     this.frontendUrl = config.getOrThrow<string>('FRONTEND_URL');
     this.ticketsUrl = new URL('/panel/tickets', this.frontendUrl).toString();
+    this.termsUrl = new URL('/terminos', this.frontendUrl).toString();
   }
 
   // `jobId` makes it idempotent: queuing the same order twice sends one mail.
@@ -124,11 +129,21 @@ export class MailService {
     await this.mailQueue.add('send-google-linked', job, REGULAR_MAIL);
   }
 
-  async sendTicketsEmail(to: string, name: string, tickets: TicketForMail[]) {
+  async sendTicketsEmail(
+    to: string,
+    name: string,
+    tickets: TicketForMail[],
+    purchase = false,
+  ) {
     await this.send({
       from: TICKETS_SENDER,
       to,
-      ...ticketsEmail({ name, tickets, ticketsUrl: this.ticketsUrl }),
+      ...ticketsEmail({
+        name,
+        tickets,
+        ticketsUrl: this.ticketsUrl,
+        withdrawal: purchase ? { termsUrl: this.termsUrl } : undefined,
+      }),
       attachments: await ticketsPdfAttachments(tickets, null),
     });
   }

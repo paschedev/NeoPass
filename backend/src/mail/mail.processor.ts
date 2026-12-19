@@ -59,8 +59,8 @@ export class MailProcessor extends WorkerHost {
   private async send(job: MailJob) {
     switch (job.name) {
       case 'send-tickets': {
-        const { to, name, tickets } = job.data as TicketsEmailJob;
-        await this.mailService.sendTicketsEmail(to, name, tickets);
+        const { to, name, tickets, purchase } = job.data as TicketsEmailJob;
+        await this.mailService.sendTicketsEmail(to, name, tickets, purchase);
         break;
       }
       case 'send-free-tickets': {

@@ -177,7 +177,7 @@ describe('Registro', () => {
       createAccount();
 
       await waitFor(() => expect(apiFetch).toHaveBeenCalled());
-      expect(sentBody()).toMatchObject({ termsVersion: 1, privacyVersion: 1 });
+      expect(sentBody()).toMatchObject({ termsVersion: 2, privacyVersion: 1 });
       expect(sentBody()).not.toHaveProperty('organizerTermsVersion');
     });
 
@@ -218,9 +218,9 @@ describe('Registro', () => {
       await waitFor(() => expect(apiFetch).toHaveBeenCalled());
       expect(sentBody()).toMatchObject({
         role: 'ORGANIZER',
-        termsVersion: 1,
+        termsVersion: 2,
         privacyVersion: 1,
-        organizerTermsVersion: 2,
+        organizerTermsVersion: 3,
       });
     });
   });

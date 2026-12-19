@@ -163,6 +163,25 @@ describe('Página del evento', () => {
     expect(screen.getByText('$11.815')).toBeVisible();
   });
 
+  it('avisa antes de comprar que se puede arrepentir, con el enlace a las condiciones', async () => {
+    vi.mocked(apiFetch).mockImplementation(async (path) =>
+      path === '/events/e1'
+        ? Response.json(onSale('18.15'))
+        : Response.json([]),
+    );
+
+    render(<EventDetail initialEvent={null} />);
+    await screen.findByRole('button', { name: 'Sumar una General' });
+
+    expect(
+      screen.getByText(/Podés arrepentirte dentro de los 10 días/),
+    ).toHaveTextContent('hasta 24 horas antes del evento');
+    expect(screen.getByRole('link', { name: 'Ver condiciones' })).toHaveAttribute(
+      'href',
+      '/terminos',
+    );
+  });
+
   it('calcula el cargo con el porcentaje que informa el evento para el comprador', async () => {
     // Un organizador que cobra a 35 días: el comprador paga 10,67 %.
     vi.mocked(apiFetch).mockImplementation(async (path) =>

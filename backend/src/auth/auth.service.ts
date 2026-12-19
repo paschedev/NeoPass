@@ -20,10 +20,7 @@ import { isUniqueViolation } from '../prisma/prisma-errors';
 import { BRAND_NAME_MESSAGE, mentionsNeoPass } from '../common/brand-name';
 import { isOwnAvatarUrl } from './avatar-url';
 import { EmailConfirmationService } from './email-confirmation.service';
-import {
-  CURRENT_LEGAL_VERSIONS,
-  legalDocumentsFor,
-} from '../legal/legal-documents';
+import { legalAcceptancesFor } from '../legal/legal-documents';
 
 const EMAIL_TAKEN = 'El correo electrónico ya existe';
 const RESET_LINK_MS = 60 * 60 * 1000;
@@ -167,13 +164,9 @@ export class AuthService {
       passwordHash: hashedPassword,
       role: data.role as any,
       emailCode: { create: record },
-      // Saved with the account: the DTO only lets the versions in force in.
-      legalAcceptances: {
-        create: legalDocumentsFor(data.role).map((document) => ({
-          document,
-          version: CURRENT_LEGAL_VERSIONS[document],
-        })),
-      },
+      // Saved with the account: the versions it accepted, which the DTO only
+      // lets in if they are in force or the one before.
+      legalAcceptances: { create: legalAcceptancesFor(data.role, data) },
     };
 
     if (data.role === 'ORGANIZER') {
